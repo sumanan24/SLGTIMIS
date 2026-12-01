@@ -8,11 +8,6 @@ return [
     'notices' => [
         [
             'date' => 'Standing notice',
-            'title' => 'Student portal is the official channel',
-            'body' => 'Use this SLGTI Student Portal for your profile, attendance, payments, documents, and institute notices. Keep your email, phone, and NIC details correct.',
-        ],
-        [
-            'date' => 'Standing notice',
             'title' => 'First login password',
             'body' => 'Your first login username and temporary password are your NIC. You must change the password and complete your personal and parent / guardian details before using other portal services.',
         ],

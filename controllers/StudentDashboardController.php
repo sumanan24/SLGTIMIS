@@ -34,6 +34,7 @@ class StudentDashboardController extends Controller {
         }
 
         $studentModel = $this->model('StudentModel');
+        $studentModel->addStudentRulesAcknowledgedAtColumnIfNotExists();
         $attendanceModel = $this->model('AttendanceModel');
         $enrollmentModel = $this->model('StudentEnrollmentModel');
         $roomAllocationModel = $this->model('RoomAllocationModel');
@@ -165,6 +166,9 @@ class StudentDashboardController extends Controller {
             'autoQuickSync' => $autoQuickSync,
             'quickSyncUrl' => rtrim(APP_URL, '/') . '/student/attendance/quick-sync',
             'canAccessForms' => $this->studentCanAccessForms((string) $studentId),
+            'rulesAcknowledgedAt' => $this->rulesAcknowledgedAt($student),
+            'rulesOpened' => $this->rulesOpenedKeys(),
+            'rulesDocuments' => $this->rulesDocumentsForView(),
         ];
         
         return $this->view('student/dashboard', $data);
@@ -304,15 +308,9 @@ class StudentDashboardController extends Controller {
         $isNorthern = CallingLetterPdfHelper::isNorthernProvince((string) ($student['student_provice'] ?? ''));
         $dl = rtrim(APP_URL, '/') . '/student/forms/download?form=';
 
-        // Confirmation + Family Income for all; Northern → Bus Season; other provinces → Hostel
+        // Family Income for all; Northern → Bus Season; other provinces → Hostel.
+        // Student Confirmation Letter is hidden from this page.
         $forms = [
-            [
-                'key' => 'student-confirmation',
-                'title' => 'Student Confirmation Letter',
-                'icon' => 'fa-envelope-open-text',
-                'action_label' => 'Download PDF',
-                'url' => $dl . 'student-confirmation',
-            ],
             [
                 'key' => 'family-income',
                 'title' => 'Family Income Confirmation',
@@ -374,12 +372,6 @@ class StudentDashboardController extends Controller {
         require_once BASE_PATH . '/helpers/CallingLetterPdfHelper.php';
         $isNorthern = CallingLetterPdfHelper::isNorthernProvince((string) ($student['student_provice'] ?? ''));
         $sharedForms = [
-            'student-confirmation',
-            'confirmation',
-            'confirmation-letter',
-            'calling-letter',
-            'student-application',
-            'application',
             'family-income',
         ];
         $provinceForm = $isNorthern ? 'bus-season-request' : 'hostel-request';
@@ -559,6 +551,187 @@ class StudentDashboardController extends Controller {
             $_SESSION['error'] = 'Could not build confirmation letter: ' . $ex->getMessage();
             $this->redirect('student/forms');
         }
+    }
+
+    /**
+     * Official student rules PDFs. Keys are the only values accepted from the request.
+     *
+     * @return array<string, array{file: string, title: string, description: string}>
+     */
+    private function studentRulesDocuments(): array {
+        return [
+            'conduct' => [
+                'file' => 'STUDENT CODE OF CONDUCT AND HONOR.pdf',
+                'title' => 'Student Code of Conduct and Honor',
+                'description' => 'Student behaviour, discipline and responsibilities.',
+            ],
+            'dormitory' => [
+                'file' => 'STUDENT DORMITORY AGREEMENT.pdf',
+                'title' => 'Student Dormitory Agreement',
+                'description' => 'Hostel regulations and accommodation conditions.',
+            ],
+            'training' => [
+                'file' => 'GUIDELINES FOR THE TRAINING.pdf',
+                'title' => 'Guidelines for the Training',
+                'description' => 'Training procedures and institutional guidelines.',
+            ],
+        ];
+    }
+
+    /**
+     * @return list<array{key: string, file: string, title: string, description: string, available: bool}>
+     */
+    private function rulesDocumentsForView(): array {
+        $out = [];
+        foreach ($this->studentRulesDocuments() as $key => $doc) {
+            $doc['key'] = $key;
+            $doc['available'] = $this->rulesDocumentPath($key) !== null;
+            $out[] = $doc;
+        }
+        return $out;
+    }
+
+    private function rulesDocumentPath(string $key): ?string {
+        $docs = $this->studentRulesDocuments();
+        if (!isset($docs[$key])) {
+            return null;
+        }
+        $path = BASE_PATH . '/assets/document/' . $docs[$key]['file'];
+        return is_file($path) ? $path : null;
+    }
+
+    /**
+     * @param array<string, mixed> $student
+     */
+    private function rulesAcknowledgedAt(array $student): string {
+        $at = trim((string) ($student['student_rules_acknowledged_at'] ?? ''));
+        if ($at === '' || $at === '0000-00-00 00:00:00' || $at === '0000-00-00') {
+            return '';
+        }
+        return $at;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function rulesOpenedKeys(): array {
+        $opened = $_SESSION['student_rules_opened'] ?? [];
+        if (!is_array($opened)) {
+            return [];
+        }
+        $keys = [];
+        foreach (array_keys($this->studentRulesDocuments()) as $key) {
+            if (!empty($opened[$key])) {
+                $keys[] = $key;
+            }
+        }
+        return $keys;
+    }
+
+    private function markRulesDocumentOpened(string $key): void {
+        if (!isset($this->studentRulesDocuments()[$key])) {
+            return;
+        }
+        if (!isset($_SESSION['student_rules_opened']) || !is_array($_SESSION['student_rules_opened'])) {
+            $_SESSION['student_rules_opened'] = [];
+        }
+        $_SESSION['student_rules_opened'][$key] = date('Y-m-d H:i:s');
+    }
+
+    /**
+     * Stream one rules PDF to the logged-in student. Direct file URLs are blocked.
+     */
+    public function rulesDocument() {
+        if (!isset($_SESSION['user_id'])) {
+            $this->redirect('login');
+            return;
+        }
+        if (($_SESSION['user_table'] ?? '') !== 'student') {
+            $_SESSION['error'] = 'Access denied. This section is only available for students.';
+            $this->redirect('dashboard');
+            return;
+        }
+
+        $key = trim((string) $this->get('doc', ''));
+        $docs = $this->studentRulesDocuments();
+        $path = $this->rulesDocumentPath($key);
+        if (!isset($docs[$key]) || $path === null) {
+            http_response_code(404);
+            header('Content-Type: text/plain; charset=UTF-8');
+            echo 'This document is not available.';
+            exit;
+        }
+
+        $this->markRulesDocumentOpened($key);
+        session_write_close();
+        $download = (string) $this->get('download', '') === '1';
+        $filename = str_replace(['"', "\r", "\n"], '', $docs[$key]['file']);
+        header('Content-Type: application/pdf');
+        header('Content-Disposition: ' . ($download ? 'attachment' : 'inline') . '; filename="' . $filename . '"');
+        header('X-Content-Type-Options: nosniff');
+        header('Cache-Control: private, no-store');
+        header('Content-Length: ' . (string) filesize($path));
+        readfile($path);
+        exit;
+    }
+
+    /**
+     * Record one acknowledgement for the logged-in student after all three PDFs were opened.
+     */
+    public function acknowledgeRules() {
+        if (!isset($_SESSION['user_id'])) {
+            $this->json(['success' => false, 'error' => 'Unauthorized'], 401);
+        }
+        if (($_SESSION['user_table'] ?? '') !== 'student') {
+            $this->json(['success' => false, 'error' => 'Access denied. Only students can acknowledge these guidelines.'], 403);
+        }
+        if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+            $this->json(['success' => false, 'error' => 'Invalid request method'], 405);
+        }
+        if ((string) $this->post('confirmed', '') !== '1') {
+            $this->json(['success' => false, 'error' => 'Confirm that you have read and understood the documents.'], 422);
+        }
+
+        $required = array_keys($this->studentRulesDocuments());
+        $opened = $this->rulesOpenedKeys();
+        $missing = array_values(array_diff($required, $opened));
+        if ($missing !== []) {
+            $this->json(['success' => false, 'error' => 'Open each document before acknowledging.'], 422);
+        }
+
+        $studentId = $this->resolvePortalStudentId();
+        $studentModel = $this->model('StudentModel');
+        $studentModel->addStudentRulesAcknowledgedAtColumnIfNotExists();
+        $student = $studentId !== '' ? $studentModel->find($studentId) : null;
+        if (!$student) {
+            $this->json(['success' => false, 'error' => 'Student record not found.'], 404);
+        }
+
+        $existing = $this->rulesAcknowledgedAt($student);
+        if ($existing !== '') {
+            $this->json([
+                'success' => true,
+                'already' => true,
+                'message' => 'You have already acknowledged the student rules and guidelines.',
+                'acknowledged_at' => $existing,
+            ]);
+        }
+
+        $now = date('Y-m-d H:i:s');
+        $saved = $studentModel->updateStudent($studentId, [
+            'student_rules_acknowledged_at' => $now,
+        ]);
+        if (!$saved) {
+            error_log('acknowledgeRules failed for ' . $studentId . ': ' . $studentModel->getLastSqlError());
+            $this->json(['success' => false, 'error' => 'Could not save your acknowledgement. Please try again.'], 500);
+        }
+
+        $this->json([
+            'success' => true,
+            'already' => false,
+            'message' => 'Student rules and guidelines acknowledged.',
+            'acknowledged_at' => $now,
+        ]);
     }
 
     /**

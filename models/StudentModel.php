@@ -2316,6 +2316,22 @@ class StudentModel extends Model {
     }
     
     /**
+     * One acknowledgement timestamp per student for the rules and guidelines PDFs.
+     */
+    public function addStudentRulesAcknowledgedAtColumnIfNotExists() {
+        try {
+            $checkSql = "SHOW COLUMNS FROM `{$this->table}` LIKE 'student_rules_acknowledged_at'";
+            $result = $this->db->query($checkSql);
+            if ($result && $result->num_rows == 0) {
+                $sql = "ALTER TABLE `{$this->table}` ADD COLUMN `student_rules_acknowledged_at` DATETIME DEFAULT NULL COMMENT 'Student rules and guidelines acknowledged at'";
+                $this->db->query($sql);
+            }
+        } catch (Exception $e) {
+            // Column may already exist.
+        }
+    }
+
+    /**
      * Add allowance_eligible_date column to student table if it doesn't exist
      */
     public function addAllowanceEligibleDateColumnIfNotExists() {

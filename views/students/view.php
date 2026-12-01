@@ -3,7 +3,31 @@
 .cv-portfolio-wrapper {
     background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
     min-height: 100vh;
-    padding: 2rem 0;
+    padding: 1.25rem 0 2rem;
+    max-width: 100%;
+    overflow-x: hidden;
+}
+
+.cv-page {
+    width: 100%;
+    max-width: 1120px;
+    margin-left: auto;
+    margin-right: auto;
+    padding-left: 1rem;
+    padding-right: 1rem;
+}
+
+.cv-page-bar {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    margin-bottom: 1.25rem;
+}
+
+.student-main-content > .container-fluid {
+    max-width: none;
+    padding-left: 0;
+    padding-right: 0;
 }
 
 .cv-header {
@@ -65,6 +89,8 @@
     font-weight: 700;
     margin-bottom: 0.5rem;
     letter-spacing: 0.5px;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
 }
 
 .cv-profile-header .cv-id {
@@ -72,6 +98,7 @@
     font-size: 1rem;
     font-weight: 400;
     letter-spacing: 1px;
+    overflow-wrap: anywhere;
 }
 
 .cv-status-badge {
@@ -102,18 +129,21 @@
     border-bottom: 3px solid var(--primary-navy-light);
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 0.75rem;
+    overflow-wrap: anywhere;
 }
 
 .cv-section-title i {
     font-size: 1.5rem;
     color: var(--primary-navy-light);
+    flex-shrink: 0;
 }
 
 .cv-info-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-    gap: 1.5rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+    gap: 1rem;
 }
 
 .cv-info-item {
@@ -130,7 +160,6 @@
 .cv-info-item:hover {
     background: #e9ecef;
     border-left-color: var(--primary-navy-light);
-    transform: translateX(5px);
 }
 
 .cv-info-icon {
@@ -148,6 +177,7 @@
 
 .cv-info-content {
     flex: 1;
+    min-width: 0;
 }
 
 .cv-info-label {
@@ -163,6 +193,7 @@
     font-size: 0.9375rem;
     color: #212529;
     font-weight: 500;
+    overflow-wrap: anywhere;
 }
 
 .cv-info-value a {
@@ -188,7 +219,6 @@
 
 .cv-card:hover {
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.12);
-    transform: translateY(-5px);
 }
 
 .cv-timeline {
@@ -236,9 +266,13 @@
     color: var(--primary-navy);
     margin-bottom: 0.5rem;
     font-size: 1.125rem;
+    overflow-wrap: anywhere;
 }
 
 .cv-timeline-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
     font-size: 0.875rem;
     color: #6c757d;
     margin-bottom: 0.75rem;
@@ -248,6 +282,17 @@
     font-size: 0.9375rem;
     color: #495057;
     line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+
+.cv-doc-list {
+    margin-bottom: 0;
+    padding-left: 1.15rem;
+}
+
+.cv-doc-list li {
+    margin-bottom: 0.45rem;
+    overflow-wrap: anywhere;
 }
 
 .cv-badge {
@@ -256,7 +301,9 @@
     border-radius: 20px;
     font-size: 0.8125rem;
     font-weight: 600;
-    margin: 0.25rem;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    white-space: normal;
 }
 
 .cv-badge-primary {
@@ -368,45 +415,155 @@
     border-color: #e9ecef;
 }
 
-@media (max-width: 768px) {
-    .cv-profile-header {
-        padding: 2rem 1.5rem 1.5rem;
+@media (hover: hover) and (pointer: fine) {
+    .cv-info-item:hover {
+        background: #e9ecef;
+        border-left-color: var(--primary-navy-light);
+        transform: translateX(5px);
     }
-    
-    .cv-avatar {
-        width: 120px;
-        height: 120px;
-        font-size: 3rem;
+
+    .cv-card:hover {
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.12);
+        transform: translateY(-5px);
     }
-    
-    .cv-profile-header h1 {
-        font-size: 1.5rem;
-    }
-    
-    .cv-body {
-        padding: 1.5rem;
-    }
-    
+}
+
+@media (max-width: 991.98px) {
     .cv-info-grid {
         grid-template-columns: 1fr;
     }
+}
 
-    .cv-actions {
-        flex-direction: column;
+@media (max-width: 768px) {
+    .cv-portfolio-wrapper {
+        padding: 0.5rem 0 1.25rem;
     }
-    
+
+    .cv-page {
+        padding-left: 0.65rem;
+        padding-right: 0.65rem;
+    }
+
+    .cv-page-bar {
+        justify-content: stretch;
+        margin-bottom: 0.85rem;
+    }
+
+    .cv-page-bar .cv-actions {
+        width: 100%;
+        flex-direction: column;
+        gap: 0.6rem;
+    }
+
+    .cv-profile-section {
+        border-radius: 14px;
+        margin-bottom: 1rem;
+    }
+
+    .cv-profile-header {
+        padding: 1.5rem 1rem 1.25rem;
+    }
+
+    .cv-avatar {
+        width: 104px;
+        height: 104px;
+        font-size: 2.6rem;
+        margin-bottom: 1rem;
+    }
+
+    .cv-profile-header h1 {
+        font-size: 1.35rem;
+    }
+
+    .cv-profile-header .cv-id {
+        font-size: 0.9rem;
+        letter-spacing: 0.4px;
+    }
+
+    .cv-body,
+    .cv-card {
+        padding: 1rem;
+    }
+
+    .cv-card {
+        border-radius: 14px;
+    }
+
+    .cv-section {
+        margin-bottom: 1.5rem;
+    }
+
+    .cv-section-title {
+        font-size: 1.05rem;
+        margin-bottom: 0.9rem;
+        gap: 0.5rem;
+    }
+
+    .cv-section-title i {
+        font-size: 1.15rem;
+    }
+
+    .cv-info-item {
+        padding: 0.75rem;
+        gap: 0.75rem;
+    }
+
+    .cv-info-icon {
+        width: 36px;
+        height: 36px;
+        font-size: 1rem;
+    }
+
+    .cv-timeline {
+        padding-left: 1.15rem;
+    }
+
+    .cv-timeline-item::before {
+        left: -1.35rem;
+    }
+
+    .cv-timeline-content {
+        padding: 0.9rem;
+    }
+
+    .cv-empty-state {
+        padding: 1.5rem 0.75rem;
+    }
+
     .cv-btn {
         width: 100%;
         justify-content: center;
+        padding: 0.7rem 1rem;
+    }
+
+    .cv-qual-subjects,
+    .cv-card .table {
+        font-size: 0.8125rem;
+    }
+}
+
+@media (max-width: 400px) {
+    .cv-avatar {
+        width: 88px;
+        height: 88px;
+        border-width: 4px;
+    }
+
+    .cv-profile-header h1 {
+        font-size: 1.2rem;
+    }
+
+    .cv-status-badge {
+        padding: 0.4rem 0.9rem;
     }
 }
 </style>
 
 <div class="cv-portfolio-wrapper">
-    <div class="container-fluid px-4">
+    <div class="container-fluid cv-page">
         <!-- Header Actions -->
         <?php if (!isset($page) || $page !== 'student-profile'): ?>
-        <div class="d-flex justify-content-end align-items-center mb-4">
+        <div class="cv-page-bar">
             <div class="cv-actions">
                 <?php if (isset($canEdit) && $canEdit): ?>
                 <a href="<?php echo APP_URL; ?>/students/edit?id=<?php echo urlencode($student['student_id']); ?>" class="cv-btn cv-btn-primary">
@@ -428,11 +585,8 @@
         </div>
         <?php else: ?>
         <!-- Student Profile Actions -->
-        <div class="d-flex justify-content-end align-items-center mb-4">
+        <div class="cv-page-bar">
             <div class="cv-actions">
-                <a href="<?php echo APP_URL; ?>/student/documents-pdf" class="cv-btn cv-btn-outline" target="_blank" rel="noopener">
-                    <i class="fas fa-file-pdf"></i>Download All Documents
-                </a>
                 <a href="<?php echo APP_URL; ?>/student/profile/edit" class="cv-btn cv-btn-primary">
                     <i class="fas fa-edit"></i>Edit My Profile
                 </a>
@@ -499,6 +653,7 @@
                                         <div class="cv-info-value"><?php echo htmlspecialchars($student['student_dob'] ?? 'N/A'); ?></div>
                                     </div>
                                 </div>
+                                <?php if (!isset($page) || $page !== 'student-profile'): ?>
                                 <div class="cv-info-item">
                                     <div class="cv-info-icon"><i class="fas fa-heartbeat"></i></div>
                                     <div class="cv-info-content">
@@ -513,6 +668,7 @@
                                         <div class="cv-info-value"><?php echo htmlspecialchars($student['student_nationality'] ?? 'N/A'); ?></div>
                                     </div>
                                 </div>
+                                <?php endif; ?>
                                 <div class="cv-info-item">
                                     <div class="cv-info-icon"><i class="fas fa-pray"></i></div>
                                     <div class="cv-info-content">
@@ -742,7 +898,7 @@
             <?php if ($admissionDocuments === []): ?>
                 <p class="text-muted mb-2">No admission documents are linked to this student yet.</p>
             <?php else: ?>
-                <ul class="mb-3">
+                <ul class="cv-doc-list">
                     <?php foreach ($admissionDocuments as $doc): ?>
                         <li>
                             <?php echo htmlspecialchars((string) ($doc['label'] ?? '')); ?>
@@ -760,14 +916,11 @@
                     <?php endforeach; ?>
                 </ul>
             <?php endif; ?>
-            <?php
-            $pdfUrl = $isOwnProfile
-                ? APP_URL . '/student/documents-pdf'
-                : APP_URL . '/student/documents-pdf?id=' . urlencode($docStudentId);
-            ?>
-            <a href="<?php echo htmlspecialchars($pdfUrl); ?>" class="cv-btn cv-btn-outline" target="_blank" rel="noopener">
+            <?php if (!$isOwnProfile): ?>
+            <a href="<?php echo htmlspecialchars(APP_URL . '/student/documents-pdf?id=' . urlencode($docStudentId)); ?>" class="cv-btn cv-btn-outline" target="_blank" rel="noopener">
                 <i class="fas fa-file-pdf"></i> View Student Documents PDF
             </a>
+            <?php endif; ?>
         </div>
 
         <!-- Additional Information Row -->
@@ -1080,6 +1233,7 @@
         </div>
         <?php endif; ?>
 
+        <?php if (!isset($page) || $page !== 'student-profile'): ?>
         <!-- Actions Section -->
         <div class="cv-card mt-4">
             <h3 class="cv-section-title">
@@ -1105,5 +1259,6 @@
                 </a>
             </div>
         </div>
+        <?php endif; ?>
     </div>
 </div>

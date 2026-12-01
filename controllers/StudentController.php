@@ -1093,112 +1093,91 @@ class StudentController extends Controller {
         
         // Handle POST request for updates
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-            $updateSection = $this->post('update_section', '');
-            $data = [];
-            $validationRequired = false;
-            $successMessage = '';
-            
-            // Handle updates based on section
-            if ($updateSection === 'personal') {
-                // Personal Information fields only (NO PHOTOS)
-                $data = [
-                    'student_title' => trim($this->post('student_title', '')),
-                    'student_fullname' => trim($this->post('student_fullname', '')),
-                    'student_ininame' => trim($this->post('student_ininame', '')),
-                    'student_gender' => trim($this->post('student_gender', '')),
-                    'student_civil' => trim($this->post('student_civil', '')),
-                    'student_email' => trim($this->post('student_email', '')),
-                    'student_nic' => trim($this->post('student_nic', '')),
-                    'student_dob' => trim($this->post('student_dob', '')),
-                    'student_phone' => trim($this->post('student_phone', '')),
-                    'student_address' => trim($this->post('student_address', '')),
-                    'student_zip' => trim($this->post('student_zip', '')),
-                    'student_district' => trim($this->post('student_district', '')),
-                    'student_divisions' => trim($this->post('student_divisions', '')),
-                    'student_provice' => trim($this->post('student_provice', '')),
-                    'student_blood' => trim($this->post('student_blood', '')),
-                    'student_em_name' => trim($this->post('student_em_name', '')),
-                    'student_em_address' => trim($this->post('student_em_address', '')),
-                    'student_em_phone' => trim($this->post('student_em_phone', '')),
-                    'student_em_relation' => trim($this->post('student_em_relation', '')),
-                    'student_nationality' => trim($this->post('student_nationality', '')),
-                    'student_whatsapp' => trim($this->post('student_whatsapp', '')),
-                    'student_religion' => trim($this->post('student_religion', ''))
-                ];
-                // Note: student_status is NOT included - students cannot change their status
-                $validationRequired = true;
-                $successMessage = 'Personal information updated successfully.';
-                
-            } else {
-                $_SESSION['error'] = 'Invalid update section.';
+            $bankAccount = preg_replace('/\s+/', '', trim($this->post('bank_account_no', '')));
+            $bankBranch = trim($this->post('bank_branch', ''));
+            if ($bankAccount !== '' && !preg_match('/^[0-9]{6,20}$/', $bankAccount)) {
+                $_SESSION['error'] = 'Account number must be 6 to 20 digits, or left blank.';
                 $this->redirect('student/profile/edit');
                 return;
             }
-            
-            // Validation for personal information
-            if ($validationRequired) {
-                // Enforce English-only for free-text inputs
-                if (!$this->enforceEnglishOnly($data, [
-                    'student_title',
-                    'student_fullname',
-                    'student_ininame',
-                    'student_civil',
-                    'student_email',
-                    'student_nic',
-                    'student_address',
-                    'student_district',
-                    'student_divisions',
-                    'student_provice',
-                    'student_blood',
-                    'student_em_name',
-                    'student_em_address',
-                    'student_em_relation',
-                    'student_nationality',
-                    'student_whatsapp',
-                    'student_religion'
-                ], 'personal')) {
-                    return;
-                }
-                
-                $data['student_nic'] = $this->normalizeSriLankaNic($data['student_nic'] ?? '');
-                if (empty($data['student_fullname']) || empty($data['student_email']) || empty($data['student_nic'])) {
-                    $_SESSION['error'] = 'Full Name, Email, and NIC are required.';
-                    $_SESSION['active_tab'] = $updateSection;
-                    $this->redirect('student/profile/edit');
-                    return;
-                }
-                
-                // Validate email format
-                if (!filter_var($data['student_email'], FILTER_VALIDATE_EMAIL)) {
-                    $_SESSION['error'] = 'Invalid email format.';
-                    $_SESSION['active_tab'] = $updateSection;
-                    $this->redirect('student/profile/edit');
-                    return;
-                }
-                
-                // Validate NIC format (Sri Lanka: 9 digits + V/X OR 12 digits)
-                if (!$this->isValidSriLankaNic($data['student_nic'])) {
-                    $_SESSION['error'] = 'Invalid NIC format. Use 12 digits (new NIC) or 9 digits + V/X (old NIC).';
-                    $_SESSION['active_tab'] = $updateSection;
-                    $this->redirect('student/profile/edit');
-                    return;
-                }
+
+            // Personal details, address, emergency contact, and bank details in one save.
+            // Blood group is left unchanged.
+            $data = [
+                'student_title' => trim($this->post('student_title', '')),
+                'student_fullname' => trim($this->post('student_fullname', '')),
+                'student_ininame' => trim($this->post('student_ininame', '')),
+                'student_gender' => trim($this->post('student_gender', '')),
+                'student_civil' => trim($this->post('student_civil', '')),
+                'student_email' => trim($this->post('student_email', '')),
+                'student_nic' => trim($this->post('student_nic', '')),
+                'student_dob' => trim($this->post('student_dob', '')),
+                'student_phone' => trim($this->post('student_phone', '')),
+                'student_address' => trim($this->post('student_address', '')),
+                'student_zip' => trim($this->post('student_zip', '')),
+                'student_district' => trim($this->post('student_district', '')),
+                'student_divisions' => trim($this->post('student_divisions', '')),
+                'student_provice' => trim($this->post('student_provice', '')),
+                'student_em_name' => trim($this->post('student_em_name', '')),
+                'student_em_address' => trim($this->post('student_em_address', '')),
+                'student_em_phone' => trim($this->post('student_em_phone', '')),
+                'student_em_relation' => trim($this->post('student_em_relation', '')),
+                'student_nationality' => trim($this->post('student_nationality', '')),
+                'student_whatsapp' => trim($this->post('student_whatsapp', '')),
+                'student_religion' => trim($this->post('student_religion', '')),
+                'bank_name' => "People's Bank",
+                'bank_account_no' => $bankAccount,
+                'bank_branch' => $bankBranch,
+            ];
+
+            if (!$this->enforceEnglishOnly($data, [
+                'student_title',
+                'student_fullname',
+                'student_ininame',
+                'student_civil',
+                'student_email',
+                'student_nic',
+                'student_address',
+                'student_district',
+                'student_divisions',
+                'student_provice',
+                'student_em_name',
+                'student_em_address',
+                'student_em_relation',
+                'student_nationality',
+                'student_whatsapp',
+                'student_religion',
+                'bank_branch'
+            ], 'personal')) {
+                return;
             }
-            
-            // Update student
-            if (!empty($data)) {
-                $result = $studentModel->updateStudent($studentId, $data);
-                
-                if ($result) {
-                    $_SESSION['message'] = $successMessage;
-                    // Refresh student data after update
-                    $student = $studentModel->find($studentId);
-                    $_SESSION['active_tab'] = $updateSection;
-                } else {
-                    $sectionLabel = $updateSection === 'personal' ? 'Personal information' : $updateSection;
-                    $sqlErr = $studentModel->getLastSqlError();
-                    $_SESSION['error'] = 'Failed to update ' . $sectionLabel . '.' . ($sqlErr ? ' SQL error: ' . $sqlErr : '');
-                }
+
+            $data['student_nic'] = $this->normalizeSriLankaNic($data['student_nic'] ?? '');
+            if (empty($data['student_fullname']) || empty($data['student_email']) || empty($data['student_nic'])) {
+                $_SESSION['error'] = 'Full Name, Email, and NIC are required.';
+                $this->redirect('student/profile/edit');
+                return;
+            }
+
+            if (!filter_var($data['student_email'], FILTER_VALIDATE_EMAIL)) {
+                $_SESSION['error'] = 'Invalid email format.';
+                $this->redirect('student/profile/edit');
+                return;
+            }
+
+            if (!$this->isValidSriLankaNic($data['student_nic'])) {
+                $_SESSION['error'] = 'Invalid NIC format. Use 12 digits (new NIC) or 9 digits + V/X (old NIC).';
+                $this->redirect('student/profile/edit');
+                return;
+            }
+
+            $result = $studentModel->updateStudent($studentId, $data);
+
+            if ($result) {
+                $_SESSION['message'] = 'Profile updated successfully.';
+            } else {
+                $sqlErr = $studentModel->getLastSqlError();
+                $_SESSION['error'] = 'Failed to update profile.' . ($sqlErr ? ' SQL error: ' . $sqlErr : '');
             }
             
             $this->redirect('student/profile/edit');

@@ -1,0 +1,10 @@
+# These three PDFs are served only through the student portal route.
+<Files "STUDENT CODE OF CONDUCT AND HONOR.pdf">
+    Require all denied
+</Files>
+<Files "STUDENT DORMITORY AGREEMENT.pdf">
+    Require all denied
+</Files>
+<Files "GUIDELINES FOR THE TRAINING.pdf">
+    Require all denied
+</Files>

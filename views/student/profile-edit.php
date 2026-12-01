@@ -70,12 +70,14 @@
             padding: 1rem !important;
         }
         
-        .d-flex.gap-2 {
+        .d-flex.gap-2,
+        .profile-actions {
             flex-direction: column;
             gap: 0.5rem !important;
         }
         
-        .d-flex.gap-2 .btn {
+        .d-flex.gap-2 .btn,
+        .profile-actions .btn {
             width: 100%;
         }
     }
@@ -220,6 +222,43 @@
     .was-validated .form-select:valid {
         border-color: #198754;
     }
+
+    .profile-edit-container .student-card {
+        max-width: 1080px;
+        margin: 0 auto;
+    }
+    .profile-section {
+        margin-top: 1.35rem;
+    }
+    .profile-section:first-child {
+        margin-top: 0;
+    }
+    .profile-section-title {
+        display: flex;
+        align-items: center;
+        gap: .45rem;
+        margin: 0 0 .85rem;
+        padding-bottom: .45rem;
+        border-bottom: 1px solid #e2e8f0;
+        font-size: .95rem;
+        font-weight: 700;
+        color: #16324f;
+    }
+    .profile-form .form-label {
+        display: block;
+        margin-bottom: .35rem;
+        line-height: 1.3;
+    }
+    .profile-form .row {
+        --bs-gutter-y: .85rem;
+    }
+    .profile-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: .5rem;
+        margin-top: 1rem;
+    }
 </style>
 
 <div class="container-fluid px-4 py-3 profile-edit-container">
@@ -252,19 +291,19 @@
                     <?php endif; ?>
                     
                     <div id="personal" class="pt-1">
-                            <form method="POST" action="<?php echo APP_URL; ?>/student/profile/edit" id="personalForm" novalidate>
-                                <input type="hidden" name="update_section" value="personal">
+                            <form method="POST" action="<?php echo APP_URL; ?>/student/profile/edit" id="profileForm" class="profile-form" novalidate>
 
-                                <div class="row">
-                                    <div class="col-12 col-md-6 mb-3">
+                                <section class="profile-section">
+                                    <h6 class="profile-section-title"><i class="fas fa-user"></i>Personal details</h6>
+                                    <div class="row g-3">
+                                    <div class="col-12 col-md-3">
                                         <label for="student_id" class="form-label fw-semibold">Student ID</label>
-                                        <input type="text" class="form-control" id="student_id" 
-                                               value="<?php echo htmlspecialchars($student['student_id']); ?>" 
+                                        <input type="text" class="form-control" id="student_id"
+                                               value="<?php echo htmlspecialchars($student['student_id']); ?>"
                                                disabled>
                                         <div class="form-text">Student ID cannot be changed</div>
                                     </div>
-                                    
-                                    <div class="col-12 col-md-3 mb-3">
+                                    <div class="col-12 col-md-3">
                                         <label for="student_title" class="form-label fw-semibold">Title <span class="text-danger">*</span></label>
                                         <select class="form-select" id="student_title" name="student_title" required>
                                             <option value="">Select</option>
@@ -274,8 +313,7 @@
                                         </select>
                                         <div class="invalid-feedback">Please select a title.</div>
                                     </div>
-                                    
-                                    <div class="col-12 col-md-3 mb-3">
+                                    <div class="col-12 col-md-3">
                                         <label for="student_gender" class="form-label fw-semibold">Gender <span class="text-danger">*</span></label>
                                         <select class="form-select" id="student_gender" name="student_gender" required>
                                             <option value="">Select</option>
@@ -284,73 +322,8 @@
                                         </select>
                                         <div class="invalid-feedback">Please select gender.</div>
                                     </div>
-                                </div>
-                                
-                                <div class="row">
-                                        
-                                    <div class="col-12 col-md-6 mb-3">
-                                        <label for="student_fullname" class="form-label fw-semibold">
-                                            Full Name <span class="text-danger">*</span>
-                                        </label>
-                                        <input type="text" class="form-control" id="student_fullname" name="student_fullname" 
-                                               value="<?php echo htmlspecialchars($student['student_fullname']); ?>" 
-                                               maxlength="255" data-english-only="1" required>
-                                        <div class="invalid-feedback">Please enter your full name.</div>
-                                    </div>
-                                    
-                                    <div class="col-12 col-md-6 mb-3">
-                                        <label for="student_ininame" class="form-label fw-semibold">Name with Initials</label>
-                                        <input type="text" class="form-control" id="student_ininame" name="student_ininame" 
-                                               value="<?php echo htmlspecialchars($student['student_ininame'] ?? ''); ?>" 
-                                               maxlength="255" data-english-only="1" required>
-                                        <div class="invalid-feedback">Please enter name with initials.</div>
-                                    </div>
-                                </div>
-                                
-                                <div class="row">
-                                    <div class="col-12 col-md-6 mb-3">
-                                        <label for="student_email" class="form-label fw-semibold">
-                                            Email <span class="text-danger">*</span>
-                                        </label>
-                                        <input type="email" class="form-control" id="student_email" name="student_email" 
-                                               value="<?php echo htmlspecialchars($student['student_email']); ?>" 
-                                               maxlength="254" data-english-only="1" required>
-                                        <div class="invalid-feedback">Please enter a valid email address.</div>
-                                    </div>
-                                    
-                                    <div class="col-12 col-md-6 mb-3">
-                                        <label for="student_nic" class="form-label fw-semibold">
-                                            NIC <span class="text-danger">*</span>
-                                        </label>
-                                        <input type="text" class="form-control" id="student_nic" name="student_nic" 
-                                               value="<?php echo htmlspecialchars($student['student_nic']); ?>" 
-                                               maxlength="12"
-                                               pattern="^(\d{12}|\d{9}[vVxX])$"
-                                               title="Use 12 digits (new NIC) or 9 digits + V/X (old NIC)"
-                                               data-english-only="1"
-                                               required>
-                                        <div class="invalid-feedback">Please enter a valid NIC (12 digits or 9 digits + V/X).</div>
-                                    </div>
-                                </div>
-                                
-                                <div class="row">
-                                    <div class="col-12 col-md-4 mb-3">
-                                        <label for="student_dob" class="form-label fw-semibold">Date of Birth <span class="text-danger">*</span></label>
-                                        <input type="date" class="form-control" id="student_dob" name="student_dob" 
-                                               value="<?php echo htmlspecialchars($student['student_dob'] ?? ''); ?>" required>
-                                        <div class="invalid-feedback">Please enter date of birth.</div>
-                                    </div>
-                                    
-                                    <div class="col-12 col-md-4 mb-3">
-                                        <label for="student_phone" class="form-label fw-semibold">Phone <span class="text-danger">*</span></label>
-                                        <input type="tel" class="form-control" id="student_phone" name="student_phone" 
-                                               value="<?php echo htmlspecialchars($student['student_phone'] ?? ''); ?>"
-                                               pattern="[0-9]{9,10}" required>
-                                        <div class="invalid-feedback">Please enter a valid phone number (9-10 digits).</div>
-                                    </div>
-                                    
-                                    <div class="col-12 col-md-4 mb-3">
-                                        <label for="student_civil" class="form-label fw-semibold">Civil Status <span class="text-danger">*</span></label>
+                                    <div class="col-12 col-md-3">
+                                        <label for="student_civil" class="form-label fw-semibold">Civil status <span class="text-danger">*</span></label>
                                         <select class="form-select" id="student_civil" name="student_civil" required>
                                             <option value="">Select</option>
                                             <option value="Single" <?php echo ($student['student_civil'] ?? '') === 'Single' ? 'selected' : ''; ?>>Single</option>
@@ -359,23 +332,92 @@
                                         </select>
                                         <div class="invalid-feedback">Please select civil status.</div>
                                     </div>
-                                </div>
-                                        
-                                        <div class="mb-3">
-                                            <label for="student_address" class="form-label fw-semibold">Address <span class="text-danger">*</span></label>
-                                            <textarea class="form-control" id="student_address" name="student_address" rows="2" maxlength="255" data-english-only="1" required><?php echo htmlspecialchars($student['student_address'] ?? ''); ?></textarea>
-                                            <div class="invalid-feedback">Please enter your address.</div>
-                                        </div>
-                                        
-                                <div class="row">
-                                    <div class="col-12 col-md-3 mb-3">
-                                        <label for="student_zip" class="form-label fw-semibold">ZIP Code <span class="text-danger">*</span></label>
-                                        <input type="number" class="form-control" id="student_zip" name="student_zip" 
-                                               value="<?php echo htmlspecialchars($student['student_zip'] ?? ''); ?>" required>
-                                        <div class="invalid-feedback">Please enter ZIP code.</div>
                                     </div>
-                                    
-                                    <div class="col-12 col-md-3 mb-3">
+                                <div class="row g-3 mt-1">
+                                    <div class="col-12 col-md-6">
+                                        <label for="student_fullname" class="form-label fw-semibold">Full name <span class="text-danger">*</span></label>
+                                        <input type="text" class="form-control" id="student_fullname" name="student_fullname"
+                                               value="<?php echo htmlspecialchars($student['student_fullname']); ?>"
+                                               maxlength="255" data-english-only="1" required>
+                                        <div class="invalid-feedback">Please enter your full name.</div>
+                                    </div>
+                                    <div class="col-12 col-md-6">
+                                        <label for="student_ininame" class="form-label fw-semibold">Name with initials <span class="text-danger">*</span></label>
+                                        <input type="text" class="form-control" id="student_ininame" name="student_ininame"
+                                               value="<?php echo htmlspecialchars($student['student_ininame'] ?? ''); ?>"
+                                               maxlength="255" data-english-only="1" required>
+                                        <div class="invalid-feedback">Please enter name with initials.</div>
+                                    </div>
+                                    <div class="col-12 col-md-6">
+                                        <label for="student_nic" class="form-label fw-semibold">NIC <span class="text-danger">*</span></label>
+                                        <input type="text" class="form-control" id="student_nic" name="student_nic"
+                                               value="<?php echo htmlspecialchars($student['student_nic']); ?>"
+                                               maxlength="12"
+                                               pattern="^(\d{12}|\d{9}[vVxX])$"
+                                               title="Use 12 digits (new NIC) or 9 digits + V/X (old NIC)"
+                                               data-english-only="1"
+                                               required>
+                                        <div class="invalid-feedback">Please enter a valid NIC (12 digits or 9 digits + V/X).</div>
+                                    </div>
+                                    <div class="col-12 col-md-6">
+                                        <label for="student_dob" class="form-label fw-semibold">Date of birth <span class="text-danger">*</span></label>
+                                        <input type="date" class="form-control" id="student_dob" name="student_dob"
+                                               value="<?php echo htmlspecialchars($student['student_dob'] ?? ''); ?>" required>
+                                        <div class="invalid-feedback">Please enter date of birth.</div>
+                                    </div>
+                                    <div class="col-12 col-md-4">
+                                        <label for="student_email" class="form-label fw-semibold">Email <span class="text-danger">*</span></label>
+                                        <input type="email" class="form-control" id="student_email" name="student_email"
+                                               value="<?php echo htmlspecialchars($student['student_email']); ?>"
+                                               maxlength="254" data-english-only="1" required>
+                                        <div class="invalid-feedback">Please enter a valid email address.</div>
+                                    </div>
+                                    <div class="col-12 col-md-4">
+                                        <label for="student_phone" class="form-label fw-semibold">Phone <span class="text-danger">*</span></label>
+                                        <input type="tel" class="form-control" id="student_phone" name="student_phone"
+                                               value="<?php echo htmlspecialchars($student['student_phone'] ?? ''); ?>"
+                                               pattern="[0-9]{9,10}" required>
+                                        <div class="invalid-feedback">Please enter a valid phone number (9-10 digits).</div>
+                                    </div>
+                                    <div class="col-12 col-md-4">
+                                        <label for="student_whatsapp" class="form-label fw-semibold">WhatsApp <span class="text-danger">*</span></label>
+                                        <input type="text" class="form-control" id="student_whatsapp" name="student_whatsapp"
+                                               value="<?php echo htmlspecialchars($student['student_whatsapp'] ?? ''); ?>"
+                                               maxlength="20" data-english-only="1" required>
+                                        <div class="invalid-feedback">Please enter WhatsApp number.</div>
+                                    </div>
+                                    <div class="col-12 col-md-6">
+                                        <label for="student_nationality" class="form-label fw-semibold">Language <span class="text-danger">*</span></label>
+                                        <select class="form-select" id="student_nationality" name="student_nationality" required>
+                                            <option value="">Select language</option>
+                                            <option value="Sinhala" <?php echo ($student['student_nationality'] ?? '') === 'Sinhala' ? 'selected' : ''; ?>>Sinhala</option>
+                                            <option value="Tamil" <?php echo ($student['student_nationality'] ?? '') === 'Tamil' ? 'selected' : ''; ?>>Tamil</option>
+                                        </select>
+                                        <div class="invalid-feedback">Please select language.</div>
+                                    </div>
+                                    <div class="col-12 col-md-6">
+                                        <label for="student_religion" class="form-label fw-semibold">Religion <span class="text-danger">*</span></label>
+                                        <select class="form-select" id="student_religion" name="student_religion" required>
+                                            <option value="">Select religion</option>
+                                            <option value="Hinduism" <?php echo (isset($student['student_religion']) && $student['student_religion'] === 'Hinduism') ? 'selected' : ''; ?>>Hinduism</option>
+                                            <option value="Buddhism" <?php echo (isset($student['student_religion']) && $student['student_religion'] === 'Buddhism') ? 'selected' : ''; ?>>Buddhism</option>
+                                            <option value="Christianity" <?php echo (isset($student['student_religion']) && $student['student_religion'] === 'Christianity') ? 'selected' : ''; ?>>Christianity</option>
+                                            <option value="Islam" <?php echo (isset($student['student_religion']) && $student['student_religion'] === 'Islam') ? 'selected' : ''; ?>>Islam</option>
+                                        </select>
+                                        <div class="invalid-feedback">Please select religion.</div>
+                                    </div>
+                                </div>
+                                </section>
+
+                                <section class="profile-section">
+                                    <h6 class="profile-section-title"><i class="fas fa-map-marker-alt"></i>Address</h6>
+                                    <div class="row g-3">
+                                    <div class="col-12">
+                                        <label for="student_address" class="form-label fw-semibold">Address <span class="text-danger">*</span></label>
+                                        <textarea class="form-control" id="student_address" name="student_address" rows="2" maxlength="255" data-english-only="1" required><?php echo htmlspecialchars($student['student_address'] ?? ''); ?></textarea>
+                                        <div class="invalid-feedback">Please enter your address.</div>
+                                    </div>
+                                    <div class="col-12 col-md-4">
                                         <label for="student_provice" class="form-label fw-semibold">Province <span class="text-danger">*</span></label>
                                         <select class="form-select" id="student_provice" name="student_provice" required>
                                             <option value="">Select Province</option>
@@ -391,118 +433,92 @@
                                         </select>
                                         <div class="invalid-feedback">Please select province.</div>
                                     </div>
-                                    
-                                    <div class="col-12 col-md-3 mb-3">
+                                    <div class="col-12 col-md-4">
                                         <label for="student_district" class="form-label fw-semibold">District <span class="text-danger">*</span></label>
                                         <select class="form-select" id="student_district" name="student_district" required>
                                             <option value="">Select District</option>
                                         </select>
                                         <div class="invalid-feedback">Please select district.</div>
                                     </div>
-                                    
-                                    <div class="col-12 col-md-3 mb-3">
+                                    <div class="col-12 col-md-4">
+                                        <label for="student_zip" class="form-label fw-semibold">ZIP code <span class="text-danger">*</span></label>
+                                        <input type="number" class="form-control" id="student_zip" name="student_zip"
+                                               value="<?php echo htmlspecialchars($student['student_zip'] ?? ''); ?>" required>
+                                        <div class="invalid-feedback">Please enter ZIP code.</div>
+                                    </div>
+                                    <div class="col-12 col-md-4">
                                         <label for="student_divisions" class="form-label fw-semibold">GS Division <span class="text-danger">*</span></label>
-                                        <input type="text" class="form-control" id="student_divisions" name="student_divisions" 
-                                               value="<?php echo htmlspecialchars($student['student_divisions'] ?? ''); ?>" 
+                                        <input type="text" class="form-control" id="student_divisions" name="student_divisions"
+                                               value="<?php echo htmlspecialchars($student['student_divisions'] ?? ''); ?>"
                                                maxlength="50" required>
                                         <div class="invalid-feedback">Please enter GS division.</div>
                                     </div>
-                                </div>
-                                
-                                <div class="row">
-                                    <div class="col-12 col-md-4 mb-3">
-                                        <label for="student_blood" class="form-label fw-semibold">Blood Group <span class="text-danger">*</span></label>
-                                        <select class="form-select" id="student_blood" name="student_blood" required>
-                                            <option value="">Select</option>
-                                            <option value="A+" <?php echo ($student['student_blood'] ?? '') === 'A+' ? 'selected' : ''; ?>>A+</option>
-                                            <option value="A-" <?php echo ($student['student_blood'] ?? '') === 'A-' ? 'selected' : ''; ?>>A-</option>
-                                            <option value="B+" <?php echo ($student['student_blood'] ?? '') === 'B+' ? 'selected' : ''; ?>>B+</option>
-                                            <option value="B-" <?php echo ($student['student_blood'] ?? '') === 'B-' ? 'selected' : ''; ?>>B-</option>
-                                            <option value="AB+" <?php echo ($student['student_blood'] ?? '') === 'AB+' ? 'selected' : ''; ?>>AB+</option>
-                                            <option value="AB-" <?php echo ($student['student_blood'] ?? '') === 'AB-' ? 'selected' : ''; ?>>AB-</option>
-                                            <option value="O+" <?php echo ($student['student_blood'] ?? '') === 'O+' ? 'selected' : ''; ?>>O+</option>
-                                            <option value="O-" <?php echo ($student['student_blood'] ?? '') === 'O-' ? 'selected' : ''; ?>>O-</option>
-                                        </select>
-                                        <div class="invalid-feedback">Please select blood group.</div>
                                     </div>
-                                    
-                                    <div class="col-12 col-md-4 mb-3">
-                                        <label for="student_nationality" class="form-label fw-semibold">Language <span class="text-danger">*</span></label>
-                                        <select class="form-select" id="student_nationality" name="student_nationality" required>
-                                            <option value="">Select Language</option>
-                                            <option value="Sinhala" <?php echo ($student['student_nationality'] ?? '') === 'Sinhala' ? 'selected' : ''; ?>>Sinhala</option>
-                                            <option value="Tamil" <?php echo ($student['student_nationality'] ?? '') === 'Tamil' ? 'selected' : ''; ?>>Tamil</option>
-                                        </select>
-                                        <div class="invalid-feedback">Please select nationality.</div>
-                                    </div>
-                                    
-                                    <div class="col-12 col-md-4 mb-3">
-                                        <label for="student_religion" class="form-label fw-semibold">Religion <span class="text-danger">*</span></label>
-                                        <select class="form-select" id="student_religion" name="student_religion" required>
-                                            <option value="">Select Religion</option>
-                                            <option value="Hinduism" <?php echo (isset($student['student_religion']) && $student['student_religion'] === 'Hinduism') ? 'selected' : ''; ?>>Hinduism</option>
-                                            <option value="Buddhism" <?php echo (isset($student['student_religion']) && $student['student_religion'] === 'Buddhism') ? 'selected' : ''; ?>>Buddhism</option>
-                                            <option value="Christianity" <?php echo (isset($student['student_religion']) && $student['student_religion'] === 'Christianity') ? 'selected' : ''; ?>>Christianity</option>
-                                            <option value="Islam" <?php echo (isset($student['student_religion']) && $student['student_religion'] === 'Islam') ? 'selected' : ''; ?>>Islam</option>
-                                        </select>
-                                        <div class="invalid-feedback">Please select religion.</div>
-                                    </div>
-                                </div>
-                                
-                                <div class="row">
-                                    <div class="col-12 col-md-6 mb-3">
-                                        <label for="student_whatsapp" class="form-label fw-semibold">WhatsApp <span class="text-danger">*</span></label>
-                                        <input type="text" class="form-control" id="student_whatsapp" name="student_whatsapp" 
-                                               value="<?php echo htmlspecialchars($student['student_whatsapp'] ?? ''); ?>" 
-                                               maxlength="20" data-english-only="1" required>
-                                        <div class="invalid-feedback">Please enter WhatsApp number.</div>
-                                    </div>
-                                </div>
-                                        
-                                        <hr class="my-4">
-                                        <h6 class="fw-bold mb-3">Emergency Contact</h6>
-                                        
-                                <div class="row">
-                                    <div class="col-12 col-md-6 mb-3">
-                                        <label for="student_em_name" class="form-label fw-semibold">Emergency Contact Name <span class="text-danger">*</span></label>
-                                        <input type="text" class="form-control" id="student_em_name" name="student_em_name" 
-                                               value="<?php echo htmlspecialchars($student['student_em_name'] ?? ''); ?>" 
+                                </section>
+
+                                <section class="profile-section">
+                                    <h6 class="profile-section-title"><i class="fas fa-phone-alt"></i>Emergency contact</h6>
+                                    <div class="row g-3">
+                                    <div class="col-12 col-md-4">
+                                        <label for="student_em_name" class="form-label fw-semibold">Name <span class="text-danger">*</span></label>
+                                        <input type="text" class="form-control" id="student_em_name" name="student_em_name"
+                                               value="<?php echo htmlspecialchars($student['student_em_name'] ?? ''); ?>"
                                                maxlength="255" data-english-only="1" required>
                                         <div class="invalid-feedback">Please enter emergency contact name.</div>
                                     </div>
-                                    
-                                    <div class="col-12 col-md-6 mb-3">
+                                    <div class="col-12 col-md-4">
                                         <label for="student_em_relation" class="form-label fw-semibold">Relation <span class="text-danger">*</span></label>
-                                        <input type="text" class="form-control" id="student_em_relation" name="student_em_relation" 
-                                               value="<?php echo htmlspecialchars($student['student_em_relation'] ?? ''); ?>" 
+                                        <input type="text" class="form-control" id="student_em_relation" name="student_em_relation"
+                                               value="<?php echo htmlspecialchars($student['student_em_relation'] ?? ''); ?>"
                                                maxlength="20" data-english-only="1" required>
                                         <div class="invalid-feedback">Please enter relation.</div>
                                     </div>
-                                </div>
-                                
-                                <div class="row">
-                                    <div class="col-12 col-md-6 mb-3">
-                                        <label for="student_em_address" class="form-label fw-semibold">Emergency Address <span class="text-danger">*</span></label>
-                                        <textarea class="form-control" id="student_em_address" name="student_em_address" rows="2" maxlength="255" data-english-only="1" required><?php echo htmlspecialchars($student['student_em_address'] ?? ''); ?></textarea>
-                                        <div class="invalid-feedback">Please enter emergency address.</div>
-                                    </div>
-                                    
-                                    <div class="col-12 col-md-6 mb-3">
-                                        <label for="student_em_phone" class="form-label fw-semibold">Emergency Phone <span class="text-danger">*</span></label>
-                                        <input type="tel" class="form-control" id="student_em_phone" name="student_em_phone" 
+                                    <div class="col-12 col-md-4">
+                                        <label for="student_em_phone" class="form-label fw-semibold">Phone <span class="text-danger">*</span></label>
+                                        <input type="tel" class="form-control" id="student_em_phone" name="student_em_phone"
                                                value="<?php echo htmlspecialchars($student['student_em_phone'] ?? ''); ?>"
                                                pattern="[0-9]{9,10}" required>
                                         <div class="invalid-feedback">Please enter a valid emergency phone number (9-10 digits).</div>
                                     </div>
-                                </div>
-                                
-                                <div class="d-flex gap-2 mt-4">
+                                    <div class="col-12">
+                                        <label for="student_em_address" class="form-label fw-semibold">Address <span class="text-danger">*</span></label>
+                                        <textarea class="form-control" id="student_em_address" name="student_em_address" rows="2" maxlength="255" data-english-only="1" required><?php echo htmlspecialchars($student['student_em_address'] ?? ''); ?></textarea>
+                                        <div class="invalid-feedback">Please enter emergency address.</div>
+                                    </div>
+                                    </div>
+                                </section>
+
+                                <section class="profile-section">
+                                    <h6 class="profile-section-title"><i class="fas fa-university"></i>Bank details</h6>
+                                    <div class="row g-3">
+                                    <div class="col-12 col-md-4">
+                                        <label for="bank_name" class="form-label fw-semibold">Bank name <span class="text-danger">*</span></label>
+                                        <select class="form-select" id="bank_name" name="bank_name" required>
+                                            <option value="People's Bank" selected>People's Bank</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-12 col-md-4">
+                                        <label for="bank_account_no" class="form-label fw-semibold">Account number</label>
+                                        <input type="text" class="form-control" id="bank_account_no" name="bank_account_no"
+                                               value="<?php echo htmlspecialchars($student['bank_account_no'] ?? ''); ?>"
+                                               inputmode="numeric" pattern="[0-9]{6,20}" maxlength="20">
+                                        <div class="invalid-feedback">Enter 6 to 20 digits, or leave blank.</div>
+                                    </div>
+                                    <div class="col-12 col-md-4">
+                                        <label for="bank_branch" class="form-label fw-semibold">Branch</label>
+                                        <input type="text" class="form-control" id="bank_branch" name="bank_branch"
+                                               value="<?php echo htmlspecialchars($student['bank_branch'] ?? ''); ?>"
+                                               maxlength="100" data-english-only="1">
+                                        <div class="invalid-feedback">Enter the branch in English, or leave blank.</div>
+                                    </div>
+                                    </div>
+                                </section>
+
+                                <div class="profile-actions">
                                     <button type="submit" class="btn btn-primary">
-                                        <i class="fas fa-save me-1"></i>Update Personal Information
+                                        <i class="fas fa-save me-1"></i>Update profile
                                     </button>
-                                    <a href="<?php echo APP_URL; ?>/student/profile" class="btn btn-outline-secondary">
-                                        <i class="fas fa-times me-1"></i>Cancel
-                                    </a>
+                                    <a href="<?php echo APP_URL; ?>/student/profile" class="btn btn-outline-secondary">Cancel</a>
                                 </div>
                             </form>
                     </div>
@@ -590,18 +606,16 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
     
-    // Personal Information Form
-    const personalForm = document.getElementById('personalForm');
-    if (personalForm) {
-        applyEnglishOnlyValidation(personalForm);
-        personalForm.addEventListener('submit', function(event) {
-            if (!personalForm.checkValidity()) {
+    const profileForm = document.getElementById('profileForm');
+    if (profileForm) {
+        applyEnglishOnlyValidation(profileForm);
+        profileForm.addEventListener('submit', function(event) {
+            if (!profileForm.checkValidity()) {
                 event.preventDefault();
                 event.stopPropagation();
             }
-            
-            // Add validation classes to all fields
-            const fields = personalForm.querySelectorAll('input, select, textarea');
+
+            const fields = profileForm.querySelectorAll('input, select, textarea');
             fields.forEach(function(field) {
                 if (field.hasAttribute('required')) {
                     if (!field.value || (field.type === 'select-one' && field.value === '')) {
@@ -612,13 +626,12 @@ document.addEventListener('DOMContentLoaded', function() {
                     }
                 }
             });
-            
-            personalForm.classList.add('was-validated');
+
+            profileForm.classList.add('was-validated');
         });
-        
-        // Real-time validation on blur
-        const personalFields = personalForm.querySelectorAll('input, select, textarea');
-        personalFields.forEach(function(field) {
+
+        const profileFields = profileForm.querySelectorAll('input, select, textarea');
+        profileFields.forEach(function(field) {
             if (field.hasAttribute('required')) {
                 field.addEventListener('blur', function() {
                     if (!this.value || (this.type === 'select-one' && this.value === '')) {
@@ -629,7 +642,7 @@ document.addEventListener('DOMContentLoaded', function() {
                         this.classList.add('is-valid');
                     }
                 });
-                
+
                 field.addEventListener('input', function() {
                     if (this.value && !(this.type === 'select-one' && this.value === '')) {
                         this.classList.remove('is-invalid');

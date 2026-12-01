@@ -46,6 +46,8 @@ return [
     'student/documents-zip' => 'StudentController@studentDocumentsZip',
     'student/document' => 'StudentController@studentDocumentFile',
     'student/accept-conduct' => 'StudentController@acceptConduct',
+    'student/rules-document' => 'StudentDashboardController@rulesDocument',
+    'student/rules-acknowledge' => 'StudentDashboardController@acknowledgeRules',
     'student/attendance' => 'StudentAttendanceController@index',
     'student/attendance/quick-sync' => 'StudentDashboardController@quickSyncToday',
     'student/my-attendance' => 'StudentAcademicController@biometricAttendance',

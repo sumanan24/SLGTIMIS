@@ -171,6 +171,10 @@
             
             .student-profile-section span {
                 font-size: 0.9rem;
+                max-width: 38vw;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
             }
             
             .student-profile-section .btn {

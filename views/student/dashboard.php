@@ -84,19 +84,14 @@ foreach ($recentPayments as $p) {
 usort($payRows, static fn ($a, $b) => $b['ts'] <=> $a['ts']);
 $payRows = array_slice($payRows, 0, 5);
 
-$studentNotices = is_array($studentNotices ?? null) ? $studentNotices : [];
-$firstNotice = $studentNotices[0] ?? null;
-
 $canAccessForms = !empty($canAccessForms);
 $shortcuts = [
     ['student/profile', 'fa-user', 'My Profile', false],
     ['student/attendance', 'fa-calendar-check', 'Attendance', false],
-    ['student/my-attendance', 'fa-fingerprint', 'Biometric', false],
     ['student/my-timetable', 'fa-calendar-week', 'Timetable', false],
     ['student/training-programmes', 'fa-people-carry-box', 'Training', false],
     ['student/payments', 'fa-money-bill-wave', 'Payments', false],
     ['student/notices', 'fa-bullhorn', 'Notices', false],
-    ['student/documents-pdf', 'fa-file-pdf', 'Documents', true],
 ];
 if ($canAccessForms) {
     $shortcuts[] = ['student/forms', 'fa-file-alt', 'Forms', false];
@@ -258,39 +253,103 @@ if ($canAccessForms) {
     margin-bottom: .1rem;
 }
 
-/* Notice strip */
-.sd-notice {
+.sd-rules {
+    width: 100%;
     display: flex;
-    gap: .75rem;
     align-items: center;
-    text-decoration: none;
+    gap: .85rem;
+    text-align: left;
     color: inherit;
     background: #fff;
     border: 1px solid var(--sd-line);
-    border-left: 4px solid var(--sd-blue);
+    border-left: 4px solid var(--sd-navy);
     border-radius: 12px;
-    padding: .8rem .95rem;
+    padding: .9rem 1rem;
+    box-shadow: 0 1px 3px rgba(0, 31, 63, .05);
     min-width: 0;
 }
-.sd-notice:hover { box-shadow: 0 3px 10px rgba(0, 31, 63, .08); color: inherit; }
-.sd-notice .ic { color: var(--sd-blue); font-size: 1.1rem; flex-shrink: 0; }
-.sd-notice .t {
-    font-weight: 600;
-    font-size: .84rem;
-    color: #1b2733;
+.sd-rules:hover,
+.sd-rules:focus-visible {
+    border-color: var(--sd-navy);
+    box-shadow: 0 4px 14px rgba(0, 31, 63, .1);
+    color: inherit;
+}
+.sd-rules .ic {
+    width: 42px;
+    height: 42px;
+    border-radius: 11px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--sd-navy);
+    color: #fff;
+    flex-shrink: 0;
+}
+.sd-rules .copy { min-width: 0; flex: 1; }
+.sd-rules .t {
+    display: block;
+    font-weight: 700;
+    font-size: .95rem;
+    color: var(--sd-navy);
     overflow-wrap: anywhere;
 }
-.sd-notice p {
-    margin: .15rem 0 0;
-    font-size: .76rem;
+.sd-rules .s {
+    display: block;
+    margin-top: .15rem;
+    font-size: .78rem;
     color: #5c6570;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
 }
-.sd-notice .go { margin-left: auto; color: var(--sd-muted); flex-shrink: 0; }
+.sd-rules .go { color: var(--sd-muted); flex-shrink: 0; }
+.sd-rules .ack {
+    flex-shrink: 0;
+    font-size: .68rem;
+    font-weight: 700;
+    letter-spacing: .03em;
+    text-transform: uppercase;
+    color: var(--sd-ok);
+    background: #e8f6ee;
+    border-radius: 999px;
+    padding: .25rem .55rem;
+}
+
+.rules-doc {
+    display: flex;
+    gap: .85rem;
+    align-items: flex-start;
+    border: 1px solid var(--sd-line);
+    border-radius: 12px;
+    padding: .9rem;
+    background: #fff;
+    height: 100%;
+}
+.rules-doc .pdf {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #fde8e8;
+    color: #b42318;
+    flex-shrink: 0;
+}
+.rules-doc h3 {
+    font-size: .92rem;
+    font-weight: 700;
+    color: var(--sd-navy);
+    margin: 0 0 .25rem;
+}
+.rules-doc p { margin: 0; font-size: .8rem; color: #5c6570; }
+.rules-doc .actions { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: .75rem; }
+.rules-doc .opened {
+    display: none;
+    margin-left: .35rem;
+    font-size: .68rem;
+    font-weight: 700;
+    color: var(--sd-ok);
+}
+.rules-doc.is-opened .opened { display: inline; }
+.rules-status { min-height: 1.25rem; }
 
 /* KPI tiles */
 .sd-kpi {
@@ -668,9 +727,10 @@ if ($canAccessForms) {
     .sd-ring-txt { font-size: .7rem; }
     .sd-ring-txt strong { font-size: .78rem; }
 
-    .sd-notice { padding: .7rem .8rem; gap: .6rem; }
-    .sd-notice .t { font-size: .8rem; }
-    .sd-notice p { font-size: .72rem; -webkit-line-clamp: 3; line-clamp: 3; }
+    .sd-rules { padding: .75rem .8rem; gap: .65rem; flex-wrap: wrap; }
+    .sd-rules .ic { width: 36px; height: 36px; }
+    .sd-rules .t { font-size: .88rem; }
+    .sd-rules .ack { order: 3; }
 
     .sd-kpi {
         padding: .7rem .65rem;
@@ -813,16 +873,23 @@ if ($canAccessForms) {
         </div>
     </section>
 
-    <?php if ($firstNotice): ?>
-    <a href="<?php echo APP_URL; ?>/student/notices" class="sd-notice mb-3">
-        <span class="ic"><i class="fas fa-bullhorn"></i></span>
-        <div class="min-w-0">
-            <div class="t"><?php echo $e($firstNotice['title'] ?? 'SLGTI notice'); ?></div>
-            <p><?php echo $e($firstNotice['body'] ?? ''); ?></p>
-        </div>
-        <span class="go"><i class="fas fa-chevron-right"></i></span>
-    </a>
-    <?php endif; ?>
+    <?php
+    $rulesAcknowledgedAt = trim((string) ($rulesAcknowledgedAt ?? ''));
+    $rulesOpened = is_array($rulesOpened ?? null) ? $rulesOpened : [];
+    $rulesDocuments = is_array($rulesDocuments ?? null) ? $rulesDocuments : [];
+    $rulesWhen = $rulesAcknowledgedAt !== '' ? date('d M Y, H:i', strtotime($rulesAcknowledgedAt)) : '';
+    ?>
+    <button type="button" class="sd-rules mb-3" data-bs-toggle="modal" data-bs-target="#rulesModal">
+        <span class="ic" aria-hidden="true"><i class="fas fa-book-open"></i></span>
+        <span class="copy">
+            <span class="t">Student Rules &amp; Guidelines</span>
+            <span class="s">Read important student regulations and institutional guidelines.</span>
+        </span>
+        <?php if ($rulesWhen !== ''): ?>
+            <span class="ack">Acknowledged</span>
+        <?php endif; ?>
+        <span class="go" aria-hidden="true"><i class="fas fa-chevron-right"></i></span>
+    </button>
 
     <!-- KPIs -->
     <div class="row g-2 g-md-3 mb-3">
@@ -1107,6 +1174,62 @@ if ($canAccessForms) {
     </div>
 </div>
 
+<div class="modal fade" id="rulesModal" tabindex="-1" aria-labelledby="rulesModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable modal-fullscreen-sm-down">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title h5" id="rulesModalLabel">SLGTI – Student Rules &amp; Guidelines</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row g-3">
+                    <?php foreach ($rulesDocuments as $doc): ?>
+                        <?php
+                        $docKey = (string) ($doc['key'] ?? '');
+                        $available = !empty($doc['available']);
+                        $opened = in_array($docKey, $rulesOpened, true);
+                        $viewUrl = APP_URL . '/student/rules-document?doc=' . urlencode($docKey);
+                        $downloadUrl = $viewUrl . '&download=1';
+                        ?>
+                        <div class="col-12 col-md-4">
+                            <article class="rules-doc<?php echo $opened ? ' is-opened' : ''; ?>" data-rules-doc="<?php echo $e($docKey); ?>">
+                                <span class="pdf" aria-hidden="true"><i class="fas fa-file-pdf"></i></span>
+                                <div class="min-w-0">
+                                    <h3><?php echo $e($doc['title'] ?? ''); ?><span class="opened">Opened</span></h3>
+                                    <p><?php echo $e($doc['description'] ?? ''); ?></p>
+                                    <?php if ($available): ?>
+                                        <div class="actions">
+                                            <a class="btn btn-sm btn-primary rules-open" href="<?php echo $e($viewUrl); ?>" target="_blank" rel="noopener">View PDF</a>
+                                            <a class="btn btn-sm btn-outline-primary rules-open" href="<?php echo $e($downloadUrl); ?>" target="_blank" rel="noopener">Download PDF</a>
+                                        </div>
+                                    <?php else: ?>
+                                        <p class="text-danger small mt-2 mb-0">This document is not available.</p>
+                                    <?php endif; ?>
+                                </div>
+                            </article>
+                        </div>
+                    <?php endforeach; ?>
+                </div>
+                <div id="rulesFeedback" class="rules-status small mt-3" role="status" aria-live="polite"></div>
+            </div>
+            <div class="modal-footer flex-column align-items-stretch">
+                <?php if ($rulesWhen !== ''): ?>
+                    <div class="alert alert-success mb-0" id="rulesDone">
+                        <i class="fas fa-check-circle me-1"></i>
+                        Acknowledged on <?php echo $e($rulesWhen); ?>.
+                    </div>
+                <?php else: ?>
+                    <div class="form-check mb-2">
+                        <input class="form-check-input" type="checkbox" id="rulesAgree">
+                        <label class="form-check-label" for="rulesAgree">I have read and understood the Student Code of Conduct and Honor, Student Dormitory Agreement and Guidelines for the Training.</label>
+                    </div>
+                    <button type="button" class="btn btn-primary" id="rulesAckBtn" disabled>I Acknowledge</button>
+                <?php endif; ?>
+            </div>
+        </div>
+    </div>
+</div>
+
 <?php if (!$hasAcceptedConduct): ?>
 <div class="modal fade" id="conductModal" tabindex="-1" aria-labelledby="conductModalLabel" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
     <div class="modal-dialog modal-lg modal-dialog-scrollable modal-fullscreen-sm-down">
@@ -1364,5 +1487,69 @@ document.querySelectorAll('.st-pw-toggle').forEach(function (btn) {
         });
     }
     startAutoSyncAfterCalendar();
+})();
+</script>
+<script>
+(function () {
+    var ackBtn = document.getElementById('rulesAckBtn');
+    var agree = document.getElementById('rulesAgree');
+    var feedback = document.getElementById('rulesFeedback');
+    var cards = document.querySelectorAll('[data-rules-doc]');
+    if (!cards.length) return;
+
+    function reviewedCount() {
+        var n = 0;
+        cards.forEach(function (card) {
+            if (card.classList.contains('is-opened')) n += 1;
+        });
+        return n;
+    }
+
+    function syncAck() {
+        if (!ackBtn) return;
+        var ready = reviewedCount() === cards.length && agree && agree.checked;
+        ackBtn.disabled = !ready;
+    }
+
+    document.querySelectorAll('.rules-open').forEach(function (link) {
+        link.addEventListener('click', function () {
+            var card = link.closest('[data-rules-doc]');
+            if (card) card.classList.add('is-opened');
+            syncAck();
+        });
+    });
+    if (agree) agree.addEventListener('change', syncAck);
+    syncAck();
+
+    if (!ackBtn) return;
+    ackBtn.addEventListener('click', function () {
+        if (ackBtn.disabled) return;
+        ackBtn.disabled = true;
+        ackBtn.textContent = 'Saving...';
+        if (feedback) feedback.textContent = '';
+        var body = new URLSearchParams();
+        body.set('confirmed', '1');
+        fetch('<?php echo rtrim(APP_URL, '/'); ?>/student/rules-acknowledge', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Requested-With': 'XMLHttpRequest' },
+            body: body.toString(),
+            credentials: 'same-origin'
+        }).then(function (res) {
+            return res.json().then(function (data) { return { ok: res.ok, data: data }; });
+        }).then(function (result) {
+            var data = result.data || {};
+            if (!result.ok || !data.success) {
+                ackBtn.textContent = 'I Acknowledge';
+                syncAck();
+                if (feedback) feedback.textContent = data.error || 'Could not save your acknowledgement.';
+                return;
+            }
+            window.location.reload();
+        }).catch(function () {
+            ackBtn.textContent = 'I Acknowledge';
+            syncAck();
+            if (feedback) feedback.textContent = 'Could not save your acknowledgement. Please try again.';
+        });
+    });
 })();
 </script>
