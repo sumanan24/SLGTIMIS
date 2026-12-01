@@ -15,7 +15,7 @@ class StaffPasswordGuard
         }
 
         $norm = strtolower(trim($uri, '/'));
-        if (in_array($norm, ['logout', 'login', 'account/change-password'], true)) {
+        if (in_array($norm, ['logout', 'login', 'eduroam', 'account/change-password'], true)) {
             return;
         }
 

@@ -73,6 +73,19 @@ class HomeController extends Controller {
     }
 
     /**
+     * Public eduroam steps for Android and iPhone. No login required.
+     */
+    public function eduroam() {
+        return $this->view('home/eduroam', [
+            'title' => 'How to connect eduroam',
+            'page' => 'eduroam',
+            'use_public_layout' => true,
+            'seo_robots' => 'index, follow',
+            'seo_description' => 'Connect an Android phone or iPhone to SLGTI eduroam with EAP-TTLS and PAP.',
+        ]);
+    }
+
+    /**
      * Watch one language guideline video (sinhala|tamil). Public.
      */
     public function guidelinesWatch($lang = '') {

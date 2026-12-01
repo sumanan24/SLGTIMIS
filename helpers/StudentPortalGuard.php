@@ -14,7 +14,7 @@ class StudentPortalGuard
         }
 
         $norm = strtolower(trim($uri, '/'));
-        if (in_array($norm, ['logout', 'login'], true)) {
+        if (in_array($norm, ['logout', 'login', 'eduroam'], true)) {
             return;
         }
 

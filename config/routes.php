@@ -7,6 +7,7 @@ return [
     '' => 'HomeController@index',
     'home' => 'HomeController@index',
     'guidelines' => 'HomeController@guidelines',
+    'eduroam' => 'HomeController@eduroam',
     'guidelines/{lang}' => 'HomeController@guidelinesWatch',
     'login' => 'AuthController@login',
     'logout' => 'AuthController@logout',

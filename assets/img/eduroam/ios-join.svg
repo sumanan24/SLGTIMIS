@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 520" role="img" aria-label="iPhone join eduroam with username and password">
+  <rect width="360" height="520" rx="28" fill="#eef3f8"/>
+  <rect x="18" y="16" width="324" height="488" rx="22" fill="#f2f2f7" stroke="#d5e0ec"/>
+  <text x="180" y="58" text-anchor="middle" fill="#001f3f" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="700">Wi-Fi</text>
+  <text x="180" y="82" text-anchor="middle" fill="#5b6b7c" font-family="Segoe UI, Arial, sans-serif" font-size="13">iPhone</text>
+  <rect x="40" y="110" width="280" height="210" rx="16" fill="#fff" stroke="#e2e8f0"/>
+  <text x="180" y="148" text-anchor="middle" fill="#1b2733" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="700">eduroam</text>
+  <text x="56" y="184" fill="#5b6b7c" font-family="Segoe UI, Arial, sans-serif" font-size="12">Username</text>
+  <rect x="56" y="192" width="248" height="34" rx="8" fill="#f4f7fb" stroke="#001f3f"/>
+  <text x="68" y="214" fill="#001f3f" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700">SIS username</text>
+  <text x="56" y="250" fill="#5b6b7c" font-family="Segoe UI, Arial, sans-serif" font-size="12">Password</text>
+  <rect x="56" y="258" width="248" height="34" rx="8" fill="#f4f7fb" stroke="#d5e0ec"/>
+  <text x="68" y="280" fill="#1b2733" font-family="Segoe UI, Arial, sans-serif" font-size="13">SIS password</text>
+  <rect x="96" y="360" width="168" height="42" rx="12" fill="#001f3f"/>
+  <text x="180" y="386" text-anchor="middle" fill="#fff" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="700">Join</text>
+  <text x="180" y="440" text-anchor="middle" fill="#5b6b7c" font-family="Segoe UI, Arial, sans-serif" font-size="13">Settings → Wi-Fi → eduroam</text>
+</svg>

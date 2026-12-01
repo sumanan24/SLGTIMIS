@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 520" role="img" aria-label="iPhone certificate trust screen">
+  <rect width="360" height="520" rx="28" fill="#eef3f8"/>
+  <rect x="18" y="16" width="324" height="488" rx="22" fill="#f2f2f7" stroke="#d5e0ec"/>
+  <rect x="48" y="70" width="264" height="300" rx="18" fill="#fff" stroke="#e2e8f0"/>
+  <circle cx="180" cy="130" r="26" fill="#e8f1fb"/>
+  <text x="180" y="136" text-anchor="middle" fill="#001f3f" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="700">i</text>
+  <text x="180" y="180" text-anchor="middle" fill="#1b2733" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="700">Certificate</text>
+  <text x="180" y="210" text-anchor="middle" fill="#5b6b7c" font-family="Segoe UI, Arial, sans-serif" font-size="13">eduroam</text>
+  <text x="180" y="248" text-anchor="middle" fill="#1b2733" font-family="Segoe UI, Arial, sans-serif" font-size="13">Trust this certificate to join.</text>
+  <rect x="78" y="280" width="204" height="40" rx="10" fill="#001f3f"/>
+  <text x="180" y="306" text-anchor="middle" fill="#fff" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="700">Trust</text>
+  <text x="180" y="420" text-anchor="middle" fill="#5b6b7c" font-family="Segoe UI, Arial, sans-serif" font-size="13">Tap Trust. Do not tap Cancel.</text>
+</svg>
