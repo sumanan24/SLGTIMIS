@@ -4334,6 +4334,23 @@ class StudentController extends Controller {
         } elseif ($status !== '' && !in_array($status, ['Active', 'Inactive', 'Graduated'], true)) {
             $status = 'Active';
         }
+        $provinceMap = is_file(BASE_PATH . '/config/sl_provinces_districts.php')
+            ? require BASE_PATH . '/config/sl_provinces_districts.php'
+            : [];
+        if (!is_array($provinceMap)) {
+            $provinceMap = [];
+        }
+        $province = trim((string) ($src['province'] ?? ''));
+        if ($province !== '' && !isset($provinceMap[$province])) {
+            $province = '';
+        }
+        $district = trim((string) ($src['district'] ?? ''));
+        $allowedDistricts = $province !== ''
+            ? ($provinceMap[$province] ?? [])
+            : array_merge(...array_values($provinceMap ?: [[]]));
+        if ($district !== '' && !in_array($district, $allowedDistricts, true)) {
+            $district = '';
+        }
         return [
             'status' => $status,
             'department_id' => $restricted
@@ -4342,8 +4359,24 @@ class StudentController extends Controller {
             'course_id' => trim((string) ($src['course_id'] ?? '')),
             'academic_year' => trim((string) ($src['academic_year'] ?? '')),
             'language' => $language,
+            'province' => $province,
+            'district' => $district,
             'current_enrollment' => true,
         ];
+    }
+
+    /** Query string that keeps the bulk SMS filters after a send or language update. */
+    private function bulkSmsReturnQuery(array $filters, array $src): string
+    {
+        return http_build_query(array_filter([
+            'academic_year' => $filters['academic_year'] ?? '',
+            'department_id' => $src['department_id'] ?? '',
+            'course_id' => $filters['course_id'] ?? '',
+            'language' => $filters['language'] ?? '',
+            'status' => $filters['status'] ?? '',
+            'province' => $filters['province'] ?? '',
+            'district' => $filters['district'] ?? '',
+        ], 'strlen'));
     }
 
     /** First valid Sri Lankan mobile on the student record (phone, then WhatsApp), or null. */
@@ -4476,6 +4509,9 @@ class StudentController extends Controller {
             'departments' => $departments,
             'courses' => $courses,
             'academicYears' => $studentModel->getAcademicYears(),
+            'provinceMap' => is_file(BASE_PATH . '/config/sl_provinces_districts.php')
+                ? require BASE_PATH . '/config/sl_provinces_districts.php'
+                : [],
             'isHOD' => $restricted,
             'canViewInactive' => $this->isAdmOrSao(),
             'statuses' => $this->isAdmOrSao() ? ['Active', 'Inactive', 'Graduated'] : ['Active'],
@@ -4505,13 +4541,7 @@ class StudentController extends Controller {
             || (string) $this->post('ajax', '') === '1';
 
         $filters = $this->bulkSmsFilters($_POST);
-        $back = 'students/bulk-sms?' . http_build_query(array_filter([
-            'academic_year' => $filters['academic_year'],
-            'department_id' => $_POST['department_id'] ?? '',
-            'course_id' => $filters['course_id'],
-            'language' => $filters['language'] ?? '',
-            'status' => $filters['status'] ?? '',
-        ], 'strlen'));
+        $back = 'students/bulk-sms?' . $this->bulkSmsReturnQuery($filters, $_POST);
 
         $sent = (string) $this->post('csrf_token', '');
         if ($sent === '' || !hash_equals((string) ($_SESSION['bulk_sms_csrf'] ?? ''), $sent)) {
@@ -4628,13 +4658,7 @@ class StudentController extends Controller {
 
     private function bulkSmsSend(MobitelSmsService $sms): void {
         $filters = $this->bulkSmsFilters($_POST);
-        $back = 'students/bulk-sms?' . http_build_query(array_filter([
-            'academic_year' => $filters['academic_year'],
-            'department_id' => $_POST['department_id'] ?? '',
-            'course_id' => $filters['course_id'],
-            'language' => $filters['language'] ?? '',
-            'status' => $filters['status'] ?? '',
-        ], 'strlen'));
+        $back = 'students/bulk-sms?' . $this->bulkSmsReturnQuery($filters, $_POST);
 
         $sent = (string) $this->post('csrf_token', '');
         if ($sent === '' || !hash_equals((string) $_SESSION['bulk_sms_csrf'], $sent)) {

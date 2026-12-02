@@ -222,6 +222,32 @@ $withoutNumber = max(0, count($rows) - $withNumber);
                     </select>
                     <?php endif; ?>
                 </div>
+                <div class="stu-field stu-span-3">
+                    <label for="province" class="stu-label">Province</label>
+                    <select class="form-select" id="province" name="province">
+                        <option value="">All provinces</option>
+                        <?php foreach (array_keys($provinceMap ?? []) as $provinceName): ?>
+                            <option value="<?php echo $e($provinceName); ?>" <?php echo ($filters['province'] ?? '') === $provinceName ? 'selected' : ''; ?>>
+                                <?php echo $e($provinceName); ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="stu-field stu-span-3">
+                    <label for="district" class="stu-label">District</label>
+                    <select class="form-select" id="district" name="district">
+                        <option value="">All districts</option>
+                        <?php foreach (($provinceMap ?? []) as $provinceName => $districtNames): ?>
+                            <?php foreach ($districtNames as $districtName): ?>
+                                <option value="<?php echo $e($districtName); ?>"
+                                        data-province="<?php echo $e($provinceName); ?>"
+                                        <?php echo ($filters['district'] ?? '') === $districtName ? 'selected' : ''; ?>>
+                                    <?php echo $e($districtName); ?>
+                                </option>
+                            <?php endforeach; ?>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
                 <div class="stu-field stu-span-auto">
                     <button type="submit" class="stu-btn stu-btn-primary w-100 justify-content-center">
                         <i class="fas fa-users"></i>Show students
@@ -238,6 +264,8 @@ $withoutNumber = max(0, count($rows) - $withNumber);
         <input type="hidden" name="course_id" value="<?php echo $e($filters['course_id'] ?? ''); ?>">
         <input type="hidden" name="language" value="<?php echo $e($filters['language'] ?? ''); ?>">
         <input type="hidden" name="status" value="<?php echo $e($filters['status'] ?? ''); ?>">
+        <input type="hidden" name="province" value="<?php echo $e($filters['province'] ?? ''); ?>">
+        <input type="hidden" name="district" value="<?php echo $e($filters['district'] ?? ''); ?>">
 
         <div class="stu-layout">
             <div>
@@ -396,6 +424,30 @@ $withoutNumber = max(0, count($rows) - $withNumber);
 
 <script>
 document.addEventListener('DOMContentLoaded', function() {
+    var province = document.getElementById('province');
+    var district = document.getElementById('district');
+    function filterDistricts() {
+        if (!province || !district) { return; }
+        var selected = province.value;
+        Array.prototype.forEach.call(district.options, function(opt) {
+            if (!opt.value) {
+                opt.hidden = false;
+                opt.disabled = false;
+                return;
+            }
+            var show = selected === '' || opt.getAttribute('data-province') === selected;
+            opt.hidden = !show;
+            opt.disabled = !show;
+        });
+        if (district.selectedOptions.length && district.selectedOptions[0].disabled) {
+            district.value = '';
+        }
+    }
+    if (province) {
+        province.addEventListener('change', filterDistricts);
+        filterDistricts();
+    }
+
     var dept = document.getElementById('department_id');
     var course = document.getElementById('course_id');
     if (dept && course) {
@@ -490,6 +542,8 @@ document.addEventListener('DOMContentLoaded', function() {
     var filterDept = <?php echo json_encode((string) $deptForForm); ?>;
     var filterCourse = <?php echo json_encode((string) ($filters['course_id'] ?? '')); ?>;
     var filterLang = <?php echo json_encode((string) ($filters['language'] ?? '')); ?>;
+    var filterProvince = <?php echo json_encode((string) ($filters['province'] ?? '')); ?>;
+    var filterDistrict = <?php echo json_encode((string) ($filters['district'] ?? '')); ?>;
 
     function saveLanguage(studentIds, newLanguage, onDone) {
         var body = new FormData();
@@ -499,6 +553,8 @@ document.addEventListener('DOMContentLoaded', function() {
         body.append('department_id', filterDept);
         body.append('course_id', filterCourse);
         body.append('language', filterLang);
+        body.append('province', filterProvince);
+        body.append('district', filterDistrict);
         body.append('new_language', newLanguage);
         studentIds.forEach(function(id) { body.append('student_ids[]', id); });
         fetch(langUrl, {

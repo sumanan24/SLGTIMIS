@@ -24,6 +24,12 @@ $modeLabel = function ($mode) {
 };
 $groups = $groups ?? [];
 $totalStudents = (int) ($totalStudents ?? 0);
+$totalAbsentDays = 0;
+foreach ($groups as $group) {
+    foreach ($group['rows'] as $row) {
+        $totalAbsentDays += (int) ($row['absent_days'] ?? 0);
+    }
+}
 $canBulkInactive = !empty($canBulkInactive);
 $departmentLocked = !empty($departmentLocked);
 ?>
@@ -45,6 +51,7 @@ $departmentLocked = !empty($departmentLocked);
     .la-table td, .la-table th { padding: 0.65rem 0.75rem; border-bottom: 1px solid #eef2f7; vertical-align: middle; }
     .la-table .num { text-align: right; font-variant-numeric: tabular-nums; }
     .la-table tbody tr:hover td { background: #f8fafc; }
+    .la-table tfoot td { background: #f8fafc; font-weight: 800; border-top: 1px solid #e5eaf2; }
     .la-name { font-weight: 700; }
     .la-sub { display: block; color: #64748b; font-size: 0.78rem; font-weight: 500; }
     .la-bar { position: sticky; bottom: 0.75rem; display: flex; justify-content: space-between; gap: 0.75rem; align-items: center; flex-wrap: wrap; background: #0f172a; color: #fff; border-radius: 14px; padding: 0.75rem 1rem; margin-top: 0.5rem; }
@@ -112,6 +119,7 @@ $departmentLocked = !empty($departmentLocked);
     <div class="la-stats">
         <div class="la-stat"><span>Students</span><strong><?php echo $n($totalStudents); ?></strong></div>
         <div class="la-stat"><span>Departments</span><strong><?php echo $n(count($groups)); ?></strong></div>
+        <div class="la-stat"><span>Total absent days</span><strong><?php echo $n($totalAbsentDays); ?></strong></div>
     </div>
 
     <?php if ($groups === []): ?>
@@ -124,10 +132,17 @@ $departmentLocked = !empty($departmentLocked);
             <input type="hidden" name="course_mode" value="<?php echo $h($courseMode ?? ''); ?>">
 
             <?php foreach ($groups as $group): ?>
+                <?php
+                $deptAbsentDays = 0;
+                foreach ($group['rows'] as $deptRow) {
+                    $deptAbsentDays += (int) ($deptRow['absent_days'] ?? 0);
+                }
+                $deptCols = $canBulkInactive ? 8 : 7;
+                ?>
                 <section class="la-card">
                     <div class="la-card-head">
                         <h2><?php echo $h($group['department_name']); ?></h2>
-                        <span class="badge bg-secondary"><?php echo $n(count($group['rows'])); ?> students</span>
+                        <span class="badge bg-secondary"><?php echo $n(count($group['rows'])); ?> students · <?php echo $n($deptAbsentDays); ?> absent days</span>
                     </div>
                     <div class="table-responsive">
                         <table class="la-table">
@@ -177,6 +192,12 @@ $departmentLocked = !empty($departmentLocked);
                                     </tr>
                                 <?php endforeach; ?>
                             </tbody>
+                            <tfoot>
+                                <tr>
+                                    <td colspan="<?php echo (int) ($deptCols - 1); ?>">Total absent days</td>
+                                    <td class="num"><?php echo $n($deptAbsentDays); ?></td>
+                                </tr>
+                            </tfoot>
                         </table>
                     </div>
                 </section>
