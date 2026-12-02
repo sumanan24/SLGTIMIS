@@ -162,6 +162,50 @@ class UserModel extends Model {
         ];
     }
 
+    /**
+     * New student from Students → Create: username and first password are the NIC.
+     *
+     * @return array{user_id:int, username:string}
+     */
+    public function setNewStudentNicLogin(string $nic, string $studentId, string $email): array
+    {
+        $this->ensureMustChangePasswordColumn();
+        $nic = strtoupper(trim($nic));
+        $studentId = trim($studentId);
+        $email = trim($email);
+        if ($nic === '' || $studentId === '') {
+            throw new RuntimeException('NIC and student ID are required for the login.');
+        }
+
+        $existing = $this->findStudentLogin($nic, $studentId);
+        if ($existing) {
+            $userId = (int) $existing['user_id'];
+            $taken = $this->findByUsername($nic);
+            if ($taken && (int) $taken['user_id'] !== $userId) {
+                throw new RuntimeException('This NIC is already used as a username.');
+            }
+            $hash = hash('sha256', $nic);
+            $active = 1;
+            $must = 1;
+            $stmt = $this->db->prepare(
+                "UPDATE `{$this->table}` SET `user_name` = ?, `user_password_hash` = ?, `user_active` = ?, `must_change_password` = ? WHERE `user_id` = ?"
+            );
+            if (!$stmt) {
+                throw new RuntimeException('Could not update the student login.');
+            }
+            $stmt->bind_param('ssiii', $nic, $hash, $active, $must, $userId);
+            if (!$stmt->execute()) {
+                throw new RuntimeException('Could not update the student login: ' . ($stmt->error ?: 'unknown error'));
+            }
+            $stmt->close();
+            return ['user_id' => $userId, 'username' => $nic];
+        }
+
+        $uniqueEmail = $this->uniqueStudentEmail($email, $studentId);
+        $id = (int) $this->createStudentLogin($nic, $uniqueEmail, $nic, true);
+        return ['user_id' => $id, 'username' => $nic];
+    }
+
     public function findByUsername(string $username): ?array {
         $username = trim($username);
         $stmt = $this->db->prepare("SELECT * FROM `{$this->table}` WHERE `user_name` = ? LIMIT 1");

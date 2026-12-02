@@ -286,6 +286,7 @@
                         <div class="stu-field stu-span-6">
                             <label for="student_nic" class="stu-label">NIC <span class="req">*</span></label>
                             <input type="text" class="form-control" id="student_nic" name="student_nic" maxlength="12" required>
+                            <div class="form-text">This NIC number is the username and the first password.</div>
                         </div>
                         <div class="stu-field stu-span-12">
                             <label for="student_fullname" class="stu-label">Full name <span class="req">*</span></label>

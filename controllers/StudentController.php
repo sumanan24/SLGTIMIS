@@ -1571,9 +1571,24 @@ class StudentController extends Controller {
                 }
             }
             
-            // Validation - Only Student ID, Full Name, and NIC are required
+            // Validation - Only Student ID, Full Name, and NIC are required.
+            // The NIC is the sign-in username and the first password.
+            $data['student_nic'] = $this->normalizeSriLankaNic($data['student_nic'] ?? '');
             if (empty($data['student_id']) || empty($data['student_fullname']) || empty($data['student_nic'])) {
                 $_SESSION['error'] = 'Student ID, Full Name, and NIC are required.';
+                $this->redirect('students/create');
+                return;
+            }
+            if (!$this->isValidSriLankaNic($data['student_nic'])) {
+                $_SESSION['error'] = 'Enter a valid NIC number. It is used as the username and the first password.';
+                $this->redirect('students/create');
+                return;
+            }
+            require_once BASE_PATH . '/models/UserModel.php';
+            $loginUser = new UserModel();
+            $nicTaken = $loginUser->findByUsername($data['student_nic']);
+            if ($nicTaken) {
+                $_SESSION['error'] = 'This NIC is already used as a username.';
                 $this->redirect('students/create');
                 return;
             }
@@ -1589,6 +1604,20 @@ class StudentController extends Controller {
             $result = $studentModel->createStudent($data);
             
             if ($result) {
+                $loginReady = false;
+                try {
+                    $account = $loginUser->setNewStudentNicLogin(
+                        $data['student_nic'],
+                        $data['student_id'],
+                        (string) ($data['student_email'] ?? '')
+                    );
+                    require_once BASE_PATH . '/helpers/SisLdap.php';
+                    SisLdap::syncPasswordForUserId((int) $account['user_id'], $data['student_nic']);
+                    $loginReady = true;
+                } catch (Throwable $loginEx) {
+                    error_log('Student NIC login setup failed: ' . $loginEx->getMessage());
+                }
+
                 // Log activity
                 $this->logActivity(
                     'CREATE',
@@ -1632,6 +1661,11 @@ class StudentController extends Controller {
                     }
                 } else {
                     $_SESSION['message'] = 'Student created successfully.';
+                }
+                if ($loginReady) {
+                    $_SESSION['message'] .= ' The student signs in with the NIC number as the username and the password.';
+                } else {
+                    $_SESSION['message'] .= ' The login could not be set to the NIC number. Reset the password from the student record.';
                 }
                 
                 $this->redirect('students');
