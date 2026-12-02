@@ -75,6 +75,65 @@ class StudentModel extends Model {
         )";
     }
 
+    private function normalizeFilterDate($value): string {
+        $value = trim((string) $value);
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $value)) {
+            return '';
+        }
+        $date = DateTime::createFromFormat('!Y-m-d', $value);
+        return ($date && $date->format('Y-m-d') === $value) ? $value : '';
+    }
+
+    /**
+     * Inclusive registration-date range on student_enroll.student_enroll_date.
+     * Either bound can be used alone.
+     *
+     * @param array<string, mixed> $filters
+     * @param list<string> $conditions
+     * @param list<mixed> $params
+     */
+    private function appendRegistrationDateFilter(array $filters, array &$conditions, array &$params, string &$types): void {
+        $from = $this->normalizeFilterDate($filters['registered_from'] ?? '');
+        $to = $this->normalizeFilterDate($filters['registered_to'] ?? '');
+        if ($from !== '' && $to !== '' && $from > $to) {
+            [$from, $to] = [$to, $from];
+        }
+        if ($from !== '') {
+            $conditions[] = "se.`student_enroll_date` >= ?";
+            $params[] = $from;
+            $types .= 's';
+        }
+        if ($to !== '') {
+            $conditions[] = "se.`student_enroll_date` <= ?";
+            $params[] = $to;
+            $types .= 's';
+        }
+    }
+
+    /**
+     * One registration date per student, matching the same enrolment and date range as the list.
+     *
+     * @param array<string, mixed> $filters
+     */
+    private function registrationDateSelect(array $filters): string {
+        $from = $this->normalizeFilterDate($filters['registered_from'] ?? '');
+        $to = $this->normalizeFilterDate($filters['registered_to'] ?? '');
+        if ($from !== '' && $to !== '' && $from > $to) {
+            [$from, $to] = [$to, $from];
+        }
+        $sql = "(SELECT MAX(se_reg.`student_enroll_date`) FROM `student_enroll` se_reg WHERE se_reg.`student_id` = s.`student_id`";
+        if (!empty($filters['current_enrollment'])) {
+            $sql .= " AND se_reg.`student_enroll_status` IN ('Following', 'Internship')";
+        }
+        if ($from !== '') {
+            $sql .= " AND se_reg.`student_enroll_date` >= '{$from}'";
+        }
+        if ($to !== '') {
+            $sql .= " AND se_reg.`student_enroll_date` <= '{$to}'";
+        }
+        return $sql . ') AS registration_date';
+    }
+
     private function appendRegistrationFeeFilter(array $filters, array &$conditions): void {
         $fee = strtolower(trim((string) ($filters['registration_fee'] ?? '')));
         if ($fee === 'paid') {
@@ -95,7 +154,7 @@ class StudentModel extends Model {
         // value is selected so it is valid with DISTINCT, and it is one value per student,
         // so it never creates duplicate rows. Other callers keep the student ID order.
         $orderByYear = !empty($filters['order_academic_year_desc']);
-        $sql = "SELECT DISTINCT s.*"
+        $sql = "SELECT DISTINCT s.*, " . $this->registrationDateSelect($filters)
             . ($orderByYear
                 ? ", (SELECT MAX(se_sort.`academic_year`) FROM `student_enroll` se_sort
                       WHERE se_sort.`student_id` = s.`student_id`) AS sort_academic_year"
@@ -109,8 +168,11 @@ class StudentModel extends Model {
         // Current register is Following + Internship, the same population as the dashboard total.
         $currentEnrollment = !empty($filters['current_enrollment']);
 
-        // Join with student_enroll if filtering by course, academic_year, course_mode, group, or current enrolment
-        if ($currentEnrollment || !empty($filters['course_id']) || !empty($filters['academic_year']) || !empty($filters['course_mode']) || !empty($filters['group_id'])) {
+        $hasRegistrationDate = $this->normalizeFilterDate($filters['registered_from'] ?? '') !== ''
+            || $this->normalizeFilterDate($filters['registered_to'] ?? '') !== '';
+
+        // Join with student_enroll if filtering by course, academic_year, course_mode, group, registration date, or current enrolment
+        if ($currentEnrollment || $hasRegistrationDate || !empty($filters['course_id']) || !empty($filters['academic_year']) || !empty($filters['course_mode']) || !empty($filters['group_id'])) {
             $joins[] = "LEFT JOIN `student_enroll` se ON s.student_id = se.student_id";
         }
         
@@ -264,6 +326,7 @@ class StudentModel extends Model {
 
         $this->appendConductAcceptedFilter($filters, $conditions);
         $this->appendRegistrationFeeFilter($filters, $conditions);
+        $this->appendRegistrationDateFilter($filters, $conditions, $params, $types);
         
         if (!empty($conditions)) {
             $sql .= " WHERE " . implode(' AND ', $conditions);
@@ -548,6 +611,7 @@ class StudentModel extends Model {
 
         $this->appendConductAcceptedFilter($filters, $conditions);
         $this->appendRegistrationFeeFilter($filters, $conditions);
+        $this->appendRegistrationDateFilter($filters, $conditions, $params, $types);
         
         // Add WHERE clause with all conditions
         if (!empty($conditions)) {

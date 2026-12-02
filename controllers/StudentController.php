@@ -37,6 +37,17 @@ class StudentController extends Controller {
         return $userModel->isAdminOrADM($uid) || $userModel->isSAO($uid);
     }
 
+    /** Accept only a real Y-m-d date from the students filter. */
+    private function filterDate($value): string
+    {
+        $value = trim((string) $value);
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $value)) {
+            return '';
+        }
+        $date = DateTime::createFromFormat('!Y-m-d', $value);
+        return ($date && $date->format('Y-m-d') === $value) ? $value : '';
+    }
+
     private function isStudentActiveStatus($student): bool
     {
         if (!is_array($student)) {
@@ -750,6 +761,8 @@ class StudentController extends Controller {
         if (!in_array($registrationFee, ['paid', 'unpaid'], true)) {
             $registrationFee = '';
         }
+        $registeredFrom = $this->filterDate($this->get('registered_from', ''));
+        $registeredTo = $this->filterDate($this->get('registered_to', ''));
 
         // Only ADM/SAO may browse Inactive / Graduated students.
         $canViewInactive = $this->isAdmOrSao();
@@ -777,6 +790,8 @@ class StudentController extends Controller {
                 'conduct_accepted' => $conductAccepted,
                 'language' => $language,
                 'registration_fee' => $registrationFee,
+                'registered_from' => $registeredFrom,
+                'registered_to' => $registeredTo,
                 'current_enrollment' => true
             ];
         } else {
@@ -794,6 +809,8 @@ class StudentController extends Controller {
                 'conduct_accepted' => $conductAccepted,
                 'language' => $language,
                 'registration_fee' => $registrationFee,
+                'registered_from' => $registeredFrom,
+                'registered_to' => $registeredTo,
                 'current_enrollment' => true
             ];
             // Safety: non-ADM/SAO always Active-only even if filter was tampered.
@@ -5226,6 +5243,8 @@ class StudentController extends Controller {
             'group_id' => $this->get('group_id', $this->post('group_id', '')),
             'language' => $this->get('language', $this->post('language', '')),
             'registration_fee' => $this->get('registration_fee', $this->post('registration_fee', '')),
+            'registered_from' => $this->filterDate($this->get('registered_from', $this->post('registered_from', ''))),
+            'registered_to' => $this->filterDate($this->get('registered_to', $this->post('registered_to', ''))),
             'current_enrollment' => true
         ];
         if (!$exportCanViewInactive) {

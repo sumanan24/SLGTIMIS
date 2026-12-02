@@ -12,7 +12,8 @@ $hasActiveFilters = !empty($filters['search']) || !empty($filters['status']) || 
     || !empty($filters['gender']) || !empty($filters['department_id']) || !empty($filters['course_id'])
     || !empty($filters['academic_year']) || !empty($filters['course_mode']) || !empty($filters['group_id'])
     || !empty($filters['provinces']) || !empty($filters['conduct_accepted'])
-    || !empty($filters['language']) || !empty($filters['registration_fee']);
+    || !empty($filters['language']) || !empty($filters['registration_fee'])
+    || !empty($filters['registered_from']) || !empty($filters['registered_to']);
 $smsQuery = http_build_query(array_filter([
     'academic_year' => $filters['academic_year'] ?? '',
     'department_id' => $filters['department_id'] ?? '',
@@ -300,6 +301,16 @@ $smsQuery = http_build_query(array_filter([
                         </select>
                     </div>
                     <div class="col-md-6 col-lg-3 stu-field">
+                        <label for="registered_from" class="stu-label">Registered from</label>
+                        <input type="date" class="form-control" id="registered_from" name="registered_from"
+                               value="<?php echo htmlspecialchars($filters['registered_from'] ?? ''); ?>">
+                    </div>
+                    <div class="col-md-6 col-lg-3 stu-field">
+                        <label for="registered_to" class="stu-label">Registered to</label>
+                        <input type="date" class="form-control" id="registered_to" name="registered_to"
+                               value="<?php echo htmlspecialchars($filters['registered_to'] ?? ''); ?>">
+                    </div>
+                    <div class="col-md-6 col-lg-3 stu-field">
                         <label for="registration_fee" class="stu-label">Registration fee</label>
                         <select class="form-select" id="registration_fee" name="registration_fee">
                             <option value="">All</option>
@@ -383,6 +394,7 @@ $smsQuery = http_build_query(array_filter([
                             <th style="width:72px;">Photo</th>
                             <th>Student ID</th>
                             <th>Full name</th>
+                            <th>Registration date</th>
                             <th>Status</th>
                             <th>Conduct</th>
                             <th class="text-end">Actions</th>
@@ -417,6 +429,13 @@ $smsQuery = http_build_query(array_filter([
                                 </td>
                                 <td><span class="stu-id"><?php echo htmlspecialchars($student['student_id']); ?></span></td>
                                 <td><span class="stu-name"><?php echo htmlspecialchars($student['student_fullname']); ?></span></td>
+                                <td>
+                                    <?php
+                                    $registeredOn = trim((string) ($student['registration_date'] ?? ''));
+                                    $registeredTs = $registeredOn !== '' && $registeredOn !== '0000-00-00' ? strtotime($registeredOn) : false;
+                                    echo $registeredTs ? htmlspecialchars(date('d M Y', $registeredTs)) : '—';
+                                    ?>
+                                </td>
                                 <td>
                                     <span class="stu-status <?php echo $statusClass; ?>">
                                         <?php echo htmlspecialchars($student['student_status']); ?>
@@ -492,6 +511,8 @@ $smsQuery = http_build_query(array_filter([
                         if (!empty($filters['conduct_accepted'])) $params['conduct_accepted'] = $filters['conduct_accepted'];
                         if (!empty($filters['language'])) $params['language'] = $filters['language'];
                         if (!empty($filters['registration_fee'])) $params['registration_fee'] = $filters['registration_fee'];
+                        if (!empty($filters['registered_from'])) $params['registered_from'] = $filters['registered_from'];
+                        if (!empty($filters['registered_to'])) $params['registered_to'] = $filters['registered_to'];
                         if (!empty($filters['provinces']) && is_array($filters['provinces'])) {
                             $params['provinces'] = array_values($filters['provinces']);
                         }
@@ -757,6 +778,16 @@ document.addEventListener('DOMContentLoaded', function() {
                                     <option value="english" <?php echo (($filters['language'] ?? '') === 'english') ? 'selected' : ''; ?>>English</option>
                                     <option value="empty" <?php echo (($filters['language'] ?? '') === 'empty') ? 'selected' : ''; ?>>Not entered</option>
                                 </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="export_registered_from" class="form-label small fw-bold">Registered from</label>
+                                <input type="date" class="form-control form-control-sm" id="export_registered_from" name="registered_from"
+                                       value="<?php echo htmlspecialchars($filters['registered_from'] ?? ''); ?>">
+                            </div>
+                            <div class="col-md-6">
+                                <label for="export_registered_to" class="form-label small fw-bold">Registered to</label>
+                                <input type="date" class="form-control form-control-sm" id="export_registered_to" name="registered_to"
+                                       value="<?php echo htmlspecialchars($filters['registered_to'] ?? ''); ?>">
                             </div>
                             <div class="col-md-6">
                                 <label for="export_registration_fee" class="form-label small fw-bold">Registration fee</label>
