@@ -50,6 +50,10 @@ $departmentLocked = !empty($departmentLocked);
     .la-bar { position: sticky; bottom: 0.75rem; display: flex; justify-content: space-between; gap: 0.75rem; align-items: center; flex-wrap: wrap; background: #0f172a; color: #fff; border-radius: 14px; padding: 0.75rem 1rem; margin-top: 0.5rem; }
     .la-bar button { border: 0; background: #fff; color: #0f172a; font-weight: 800; border-radius: 10px; padding: 0.55rem 0.9rem; }
     .la-empty { padding: 2rem 1rem; text-align: center; color: #64748b; }
+    .la-days { display: inline; }
+    .la-days summary { cursor: pointer; font-weight: 800; color: #1d4ed8; list-style: none; }
+    .la-days summary::-webkit-details-marker { display: none; }
+    .la-days div { margin-top: 0.35rem; font-weight: 600; color: #334155; white-space: normal; text-align: left; max-width: 16rem; }
     @media (max-width: 767.98px) {
         .la-head h1 { font-size: 1.25rem; }
         .la-bar { position: static; }
@@ -135,9 +139,10 @@ $departmentLocked = !empty($departmentLocked);
                                     <th>Student</th>
                                     <th>Course</th>
                                     <th>Phone</th>
-                                    <th>Last attended</th>
+                                    <th class="num">Present days</th>
+                                    <th>Last present day</th>
                                     <th>Absent since</th>
-                                    <th class="num">Days</th>
+                                    <th class="num">Absent days</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -155,6 +160,17 @@ $departmentLocked = !empty($departmentLocked);
                                             <span class="la-sub"><?php echo $h($row['academic_year'] ?? ''); ?> · <?php echo $h($modeLabel((string) ($row['course_mode'] ?? ''))); ?> · <?php echo $h($row['student_enroll_status'] ?? ''); ?></span>
                                         </td>
                                         <td><?php echo $h(($row['student_phone'] ?? '') !== '' ? $row['student_phone'] : '—'); ?></td>
+                                        <td class="num">
+                                            <?php $presentDates = $row['present_dates'] ?? []; ?>
+                                            <?php if ($presentDates === []): ?>
+                                                <strong>0</strong>
+                                            <?php else: ?>
+                                                <details class="la-days">
+                                                    <summary><?php echo $n(count($presentDates)); ?> Show</summary>
+                                                    <div><?php echo $h(implode(', ', array_map($fmt, $presentDates))); ?></div>
+                                                </details>
+                                            <?php endif; ?>
+                                        </td>
                                         <td><?php echo $row['last_attendance'] !== '' ? $h($fmt($row['last_attendance'])) : 'Never'; ?></td>
                                         <td><?php echo $h($fmt($row['absent_since'] ?? '')); ?></td>
                                         <td class="num"><strong><?php echo $n($row['absent_days'] ?? 0); ?></strong></td>

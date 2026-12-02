@@ -2733,13 +2733,18 @@ class StudentModel extends Model {
         $hasAttendance = $check && $check->num_rows > 0;
         $attendanceJoin = $hasAttendance
             ? "LEFT JOIN (
-                    SELECT `student_id`, MAX(`attendance_date`) AS last_attendance
+                    SELECT `student_id`,
+                           MAX(`attendance_date`) AS last_attendance,
+                           COUNT(DISTINCT `attendance_date`) AS present_days,
+                           COUNT(DISTINCT CASE WHEN `attendance_date` >= '2026-11-18' THEN `attendance_date` END) AS present_days_intake
                     FROM `student_attendance`
                     WHERE `student_id` <> ''
                     GROUP BY `student_id`
                ) sa ON BINARY sa.`student_id` = BINARY s.`student_id`"
             : '';
-        $attendanceSelect = $hasAttendance ? 'sa.last_attendance' : 'NULL AS last_attendance';
+        $attendanceSelect = $hasAttendance
+            ? 'sa.last_attendance, sa.present_days, sa.present_days_intake'
+            : 'NULL AS last_attendance, 0 AS present_days, 0 AS present_days_intake';
 
         $sql = "SELECT s.`student_id`, s.`student_fullname`, s.`student_nic`, s.`student_phone`,
                        d.`department_id`, d.`department_name`, c.`course_name`,
@@ -2871,10 +2876,24 @@ class StudentModel extends Model {
 
             $since = DateTimeImmutable::createFromFormat('!Y-m-d', $absentSince, new DateTimeZone('Asia/Colombo'));
             $days = $since ? (int) $today->diff($since)->days : 0;
+            if ($last === '') {
+                $presentDays = 0;
+            } elseif ($year === '2026/2027') {
+                $presentDays = (int) ($row['present_days_intake'] ?? 0);
+            } else {
+                $presentDays = (int) ($row['present_days'] ?? 0);
+            }
             $row['last_attendance'] = $last;
+            $row['present_days'] = $presentDays;
+            $row['present_dates'] = [];
+            $row['count_from'] = $countFrom;
             $row['absent_since'] = $absentSince;
             $row['absent_days'] = $days;
             $out[] = $row;
+        }
+
+        if ($hasAttendance) {
+            $this->attachLongAbsentPresentDates($out, $todayYmd);
         }
 
         usort($out, function ($a, $b) {
@@ -2889,6 +2908,69 @@ class StudentModel extends Model {
             return strcmp((string) $a['student_fullname'], (string) $b['student_fullname']);
         });
         return $out;
+    }
+
+    /**
+     * Fill present_dates for rows that have a counted punch, then set present_days to that list.
+     *
+     * @param list<array<string,mixed>> $rows
+     */
+    private function attachLongAbsentPresentDates(array &$rows, string $todayYmd): void
+    {
+        $wanted = [];
+        foreach ($rows as $index => $row) {
+            if ((int) ($row['present_days'] ?? 0) > 0 && trim((string) ($row['student_id'] ?? '')) !== '') {
+                $wanted[(string) $row['student_id']] = $index;
+            }
+        }
+        if ($wanted === []) {
+            return;
+        }
+
+        $byStudent = [];
+        foreach (array_chunk(array_keys($wanted), 150) as $chunk) {
+            $placeholders = implode(',', array_fill(0, count($chunk), '?'));
+            $sql = "SELECT `student_id`, `attendance_date`
+                    FROM `student_attendance`
+                    WHERE `student_id` IN ({$placeholders})
+                    GROUP BY `student_id`, `attendance_date`
+                    ORDER BY `attendance_date`";
+            $stmt = $this->db->prepare($sql);
+            if (!$stmt) {
+                return;
+            }
+            $types = str_repeat('s', count($chunk));
+            $stmt->bind_param($types, ...$chunk);
+            $stmt->execute();
+            $result = $stmt->get_result();
+            while ($result && ($dateRow = $result->fetch_assoc())) {
+                $id = (string) ($dateRow['student_id'] ?? '');
+                $date = (string) ($dateRow['attendance_date'] ?? '');
+                if ($id !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
+                    $byStudent[$id][] = $date;
+                }
+            }
+            $stmt->close();
+        }
+
+        foreach ($wanted as $id => $index) {
+            $from = (string) ($rows[$index]['count_from'] ?? '');
+            $dates = [];
+            foreach ($byStudent[$id] ?? [] as $date) {
+                if ($date > $todayYmd) {
+                    continue;
+                }
+                if ($from !== '' && $date < $from) {
+                    continue;
+                }
+                $dates[] = $date;
+            }
+            $rows[$index]['present_dates'] = $dates;
+            $rows[$index]['present_days'] = count($dates);
+            if ($dates !== []) {
+                $rows[$index]['last_attendance'] = $dates[count($dates) - 1];
+            }
+        }
     }
 
     /**

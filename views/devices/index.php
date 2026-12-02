@@ -37,55 +37,75 @@ $title = $scopeMode === 'staff' || $scopeMode === 'student' ? 'My Assets' : 'My 
     <div class="asset-empty">
         <i class="fas fa-box-open"></i>
         <p>No assets found.</p>
-        <?php if (!empty($canManage)): ?><a class="btn btn-primary btn-lg" href="<?php echo APP_URL; ?>/devices/create">Add New Asset</a><?php endif; ?>
+        <?php if (!empty($canManage)): ?><a class="btn btn-primary" href="<?php echo APP_URL; ?>/devices/create">Add New Asset</a><?php endif; ?>
     </div>
     <?php else: ?>
-    <div class="row g-3">
-        <?php foreach ($devices as $d):
-            $id = (int) ($d['id'] ?? 0);
-            $who = trim((string) (($d['assigned_student_name'] ?? '') ?: ($d['assigned_staff_name'] ?? '')));
-            $whoKind = !empty($d['assigned_student_name']) ? 'Student' : ($who !== '' ? 'Staff' : '');
-            $photo = trim((string) ($d['photo_path'] ?? ''));
-        ?>
-        <div class="col-md-6 col-xl-4">
-            <article class="asset-card">
-                <div class="d-flex gap-3">
-                    <?php if ($photo !== ''): ?>
-                    <img src="<?php echo APP_URL . '/' . $e($photo); ?>" alt="" class="asset-photo">
-                    <?php else: ?>
-                    <div class="asset-photo asset-photo-empty"><i class="fas fa-image"></i></div>
-                    <?php endif; ?>
-                    <div>
-                        <h2 class="h5 mb-1"><?php echo $e($d['asset_name'] ?: ($d['brand'] . ' ' . $d['model']) ?: 'Asset'); ?></h2>
-                        <div class="text-muted"><?php echo $e($d['asset_id'] ?? ''); ?></div>
-                        <div><?php echo $e($d['room_location'] ?: ($d['owner_department_name'] ?? 'No location yet')); ?></div>
-                    </div>
-                </div>
-                <div class="mt-3">
-                    <div><strong>Assigned person:</strong> <?php echo $who !== '' ? $e($whoKind . ' — ' . $who) : 'Not assigned'; ?></div>
-                    <div><strong>Condition:</strong> <?php echo $e($d['asset_condition'] ?: 'Good'); ?></div>
-                    <div><strong>Status:</strong> <?php echo $e(DeviceModel::statusLabel((string) ($d['status'] ?? ''))); ?></div>
-                </div>
-                <div class="d-flex flex-wrap gap-2 mt-3">
-                    <a class="btn btn-primary" href="<?php echo APP_URL; ?>/devices/view?id=<?php echo $id; ?>"><i class="fas fa-eye"></i> View</a>
-                    <?php if (!empty($canManage)): ?>
-                    <a class="btn btn-outline-primary" href="<?php echo APP_URL; ?>/devices/edit?id=<?php echo $id; ?>"><i class="fas fa-pen"></i> Edit</a>
-                    <a class="btn btn-outline-primary" href="<?php echo APP_URL; ?>/devices/assign?id=<?php echo $id; ?>"><i class="fas fa-user-check"></i> Assign</a>
-                    <a class="btn btn-outline-primary" href="<?php echo APP_URL; ?>/devices/condition?id=<?php echo $id; ?>"><i class="fas fa-screwdriver-wrench"></i> Update Condition</a>
-                    <a class="btn btn-outline-primary" href="<?php echo APP_URL; ?>/devices/transfer"><i class="fas fa-right-left"></i> Transfer</a>
-                    <?php endif; ?>
-                </div>
-            </article>
+    <?php
+    $listQuery = [
+        'q' => (string) ($filters['search'] ?? ''),
+        'condition' => (string) ($filters['condition'] ?? ''),
+    ];
+    ?>
+    <div class="card border-0 shadow-sm">
+        <div class="table-responsive">
+            <table class="table table-striped table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Asset code</th>
+                        <th>Asset name</th>
+                        <th>Location</th>
+                        <th>Assigned person</th>
+                        <th>Condition</th>
+                        <th>Status</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($devices as $d):
+                        $id = (int) ($d['id'] ?? 0);
+                        $name = trim((string) ($d['asset_name'] ?? ''));
+                        if ($name === '') {
+                            $name = trim((string) (($d['brand'] ?? '') . ' ' . ($d['model'] ?? '')));
+                        }
+                        if ($name === '') {
+                            $name = 'Asset';
+                        }
+                        $who = trim((string) (($d['assigned_student_name'] ?? '') ?: ($d['assigned_staff_name'] ?? '')));
+                        $whoKind = !empty($d['assigned_student_name']) ? 'Student' : ($who !== '' ? 'Staff' : '');
+                        $location = trim((string) ($d['room_location'] ?? ''));
+                        if ($location === '') {
+                            $location = trim((string) ($d['owner_department_name'] ?? ''));
+                        }
+                    ?>
+                    <tr>
+                        <td><?php echo $e($d['asset_id'] ?? ''); ?></td>
+                        <td><?php echo $e($name); ?></td>
+                        <td><?php echo $e($location !== '' ? $location : '—'); ?></td>
+                        <td><?php echo $who !== '' ? $e($whoKind . ' — ' . $who) : 'Not assigned'; ?></td>
+                        <td><?php echo $e($d['asset_condition'] ?: 'Good'); ?></td>
+                        <td><?php echo $e(DeviceModel::statusLabel((string) ($d['status'] ?? ''))); ?></td>
+                        <td class="text-nowrap">
+                            <a href="<?php echo APP_URL; ?>/devices/view?id=<?php echo $id; ?>">View</a>
+                            <?php if (!empty($canManage)): ?>
+                            · <a href="<?php echo APP_URL; ?>/devices/edit?id=<?php echo $id; ?>">Edit</a>
+                            · <a href="<?php echo APP_URL; ?>/devices/assign?id=<?php echo $id; ?>">Assign</a>
+                            <?php endif; ?>
+                        </td>
+                    </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
         </div>
-        <?php endforeach; ?>
     </div>
     <?php
     $pages = (int) ceil(((int) ($total ?? 0)) / max(1, (int) ($perPage ?? 25)));
     if ($pages > 1):
     ?>
-    <nav class="mt-3">
-        <?php for ($p = 1; $p <= $pages; $p++): ?>
-        <a class="btn btn-sm <?php echo $p === (int) ($currentPage ?? 1) ? 'btn-primary' : 'btn-outline-secondary'; ?>" href="<?php echo APP_URL; ?>/devices/list?page=<?php echo $p; ?>&q=<?php echo rawurlencode((string) ($filters['search'] ?? '')); ?>"><?php echo $p; ?></a>
+    <nav class="mt-3 d-flex flex-wrap gap-1">
+        <?php for ($p = 1; $p <= $pages; $p++):
+            $listQuery['page'] = $p;
+        ?>
+        <a class="btn btn-sm <?php echo $p === (int) ($currentPage ?? 1) ? 'btn-primary' : 'btn-outline-secondary'; ?>" href="<?php echo APP_URL; ?>/devices/list?<?php echo $e(http_build_query($listQuery)); ?>"><?php echo $p; ?></a>
         <?php endfor; ?>
     </nav>
     <?php endif; ?>
