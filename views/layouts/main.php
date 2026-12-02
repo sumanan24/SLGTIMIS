@@ -318,7 +318,7 @@ $educationPages = ['departments', 'courses', 'modules', 'staff', 'academic-years
                             <!-- Registrar (Student Affairs) Branch - Visible for all, especially SAO -->
                             <?php 
                             // Build student affairs pages array
-                            $studentAffairsPages = ['students', 'lifecycle'];
+                            $studentAffairsPages = ['students', 'students-long-absent', 'lifecycle'];
                             
                             // Check if user can view hostel information (FIN, ACC, DIR, REG, HOD, IN1, IN2, IN3, SAO, ADM, Admin)
                             $canViewHostelInfo = false;
@@ -394,6 +394,12 @@ $educationPages = ['departments', 'courses', 'modules', 'staff', 'academic-years
                                         <a href="<?php echo APP_URL; ?>/students" class="<?php echo (isset($page) && $page === 'students') ? 'active' : ''; ?>">
                                             <i class="fas fa-user-graduate"></i>
                                             <span>Students</span>
+                                        </a>
+                                    </li>
+                                    <li>
+                                        <a href="<?php echo APP_URL; ?>/students/long-absent" class="<?php echo (isset($page) && $page === 'students-long-absent') ? 'active' : ''; ?>">
+                                            <i class="fas fa-user-clock"></i>
+                                            <span>Long Absent</span>
                                         </a>
                                     </li>
                                     <?php endif; ?>
@@ -1003,6 +1009,12 @@ $educationPages = ['departments', 'courses', 'modules', 'staff', 'academic-years
                                         <a href="<?php echo APP_URL; ?>/admin/users" class="<?php echo (isset($page) && $page === 'admin-users') ? 'active' : ''; ?>">
                                             <i class="fas fa-list"></i>
                                             <span>List</span>
+                                        </a>
+                                    </li>
+                                    <li>
+                                        <a href="<?php echo APP_URL; ?>/admin/users" class="<?php echo (isset($page) && $page === 'admin-users') ? 'active' : ''; ?>">
+                                            <i class="fas fa-key"></i>
+                                            <span>Change Password</span>
                                         </a>
                                     </li>
                                     <li class="menu-divider-submenu"></li>

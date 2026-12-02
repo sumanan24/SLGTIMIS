@@ -2719,5 +2719,235 @@ class StudentModel extends Model {
 
         return null;
     }
+
+    /**
+     * Active Following / Internship students with no attendance for more than $months calendar months.
+     * A punch before the counting start is ignored. 2026/2027 is counted only from 18 November 2026.
+     *
+     * @return list<array<string,mixed>>
+     */
+    public function findContinuouslyAbsent(string $departmentId = '', int $months = 2, string $academicYear = '', string $courseMode = ''): array
+    {
+        $months = max(1, min(12, $months));
+        $check = $this->db->query("SHOW TABLES LIKE 'student_attendance'");
+        $hasAttendance = $check && $check->num_rows > 0;
+        $attendanceJoin = $hasAttendance
+            ? "LEFT JOIN (
+                    SELECT `student_id`, MAX(`attendance_date`) AS last_attendance
+                    FROM `student_attendance`
+                    WHERE `student_id` <> ''
+                    GROUP BY `student_id`
+               ) sa ON BINARY sa.`student_id` = BINARY s.`student_id`"
+            : '';
+        $attendanceSelect = $hasAttendance ? 'sa.last_attendance' : 'NULL AS last_attendance';
+
+        $sql = "SELECT s.`student_id`, s.`student_fullname`, s.`student_nic`, s.`student_phone`,
+                       d.`department_id`, d.`department_name`, c.`course_name`,
+                       se.`course_id`, se.`academic_year`, se.`course_mode`,
+                       se.`student_enroll_date`, se.`student_enroll_status`,
+                       {$attendanceSelect}
+                FROM `{$this->table}` s
+                INNER JOIN `student_enroll` se ON BINARY se.`student_id` = BINARY s.`student_id`
+                    AND se.`student_enroll_status` IN ('Following', 'Internship')
+                INNER JOIN `course` c ON c.`course_id` = se.`course_id`
+                INNER JOIN `department` d ON d.`department_id` = c.`department_id`
+                {$attendanceJoin}
+                WHERE s.`student_status` = 'Active'";
+        $params = [];
+        $types = '';
+        if ($departmentId !== '') {
+            $sql .= ' AND d.`department_id` = ?';
+            $params[] = $departmentId;
+            $types .= 's';
+        }
+        if ($academicYear !== '') {
+            $sql .= ' AND se.`academic_year` = ?';
+            $params[] = $academicYear;
+            $types .= 's';
+        }
+        $mode = strtoupper(trim($courseMode));
+        if ($mode === 'FULL TIME' || $mode === 'FULL') {
+            $courseMode = 'Full';
+        } elseif ($mode === 'PART TIME' || $mode === 'PART') {
+            $courseMode = 'Part';
+        } else {
+            $courseMode = '';
+        }
+        if ($courseMode !== '') {
+            $sql .= ' AND LOWER(TRIM(se.`course_mode`)) = LOWER(TRIM(?))';
+            $params[] = $courseMode;
+            $types .= 's';
+        }
+        $sql .= ' ORDER BY d.`department_name`, s.`student_fullname`';
+
+        if ($params) {
+            $stmt = $this->db->prepare($sql);
+            if (!$stmt) {
+                return [];
+            }
+            $stmt->bind_param($types, ...$params);
+            $stmt->execute();
+            $result = $stmt->get_result();
+        } else {
+            $result = $this->db->query($sql);
+            $stmt = null;
+        }
+        if (!$result) {
+            if ($stmt) {
+                $stmt->close();
+            }
+            return [];
+        }
+
+        $best = [];
+        while ($row = $result->fetch_assoc()) {
+            $id = (string) ($row['student_id'] ?? '');
+            if ($id === '') {
+                continue;
+            }
+            $enrollDate = (string) ($row['student_enroll_date'] ?? '');
+            $current = (string) ($best[$id]['student_enroll_date'] ?? '');
+            if (!isset($best[$id]) || $enrollDate > $current) {
+                $best[$id] = $row;
+            }
+        }
+        if ($stmt) {
+            $stmt->close();
+        }
+
+        require_once BASE_PATH . '/helpers/AttendanceRules.php';
+        $today = new DateTimeImmutable('now', new DateTimeZone('Asia/Colombo'));
+        $todayYmd = $today->format('Y-m-d');
+        $cutoff = $today->modify('-' . $months . ' months')->format('Y-m-d');
+        $floor = AttendanceRules::INTAKE_2026_ATTENDANCE_FROM;
+        $recordStart = '';
+        if ($hasAttendance) {
+            $span = $this->db->query("SELECT MIN(`attendance_date`) AS first_day FROM `student_attendance` WHERE `student_id` <> ''");
+            $spanRow = $span ? $span->fetch_assoc() : null;
+            $recordStart = trim((string) ($spanRow['first_day'] ?? ''));
+            if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $recordStart)) {
+                $recordStart = '';
+            }
+        }
+        if ($recordStart === '' || $recordStart >= $cutoff) {
+            return [];
+        }
+
+        $out = [];
+        foreach ($best as $row) {
+            $year = trim((string) ($row['academic_year'] ?? ''));
+            $enrollDate = trim((string) ($row['student_enroll_date'] ?? ''));
+            $validEnroll = (bool) preg_match('/^\d{4}-\d{2}-\d{2}$/', $enrollDate) && $enrollDate !== '0000-00-00';
+            if ($year === '2026/2027') {
+                $countFrom = ($validEnroll && $enrollDate > $floor) ? $enrollDate : $floor;
+            } else {
+                $countFrom = $validEnroll ? $enrollDate : '';
+            }
+
+            $last = trim((string) ($row['last_attendance'] ?? ''));
+            if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $last)) {
+                $last = '';
+            }
+            if ($last !== '' && $countFrom !== '' && $last < $countFrom) {
+                $last = '';
+            }
+
+            $observedFrom = $countFrom;
+            if ($recordStart !== '' && ($observedFrom === '' || $observedFrom < $recordStart)) {
+                $observedFrom = $recordStart;
+            }
+
+            if ($last !== '') {
+                if ($last >= $cutoff) {
+                    continue;
+                }
+                $absentSince = (new DateTimeImmutable($last))->modify('+1 day')->format('Y-m-d');
+            } else {
+                if ($observedFrom === '' || $observedFrom >= $cutoff || $observedFrom > $todayYmd) {
+                    continue;
+                }
+                $absentSince = $observedFrom;
+            }
+
+            $since = DateTimeImmutable::createFromFormat('!Y-m-d', $absentSince, new DateTimeZone('Asia/Colombo'));
+            $days = $since ? (int) $today->diff($since)->days : 0;
+            $row['last_attendance'] = $last;
+            $row['absent_since'] = $absentSince;
+            $row['absent_days'] = $days;
+            $out[] = $row;
+        }
+
+        usort($out, function ($a, $b) {
+            $dept = strcmp((string) $a['department_name'], (string) $b['department_name']);
+            if ($dept !== 0) {
+                return $dept;
+            }
+            $days = ((int) $b['absent_days']) <=> ((int) $a['absent_days']);
+            if ($days !== 0) {
+                return $days;
+            }
+            return strcmp((string) $a['student_fullname'], (string) $b['student_fullname']);
+        });
+        return $out;
+    }
+
+    /**
+     * Set student Inactive and the current enrolment to Long Absent. Rolls back if either update fails.
+     */
+    public function inactivateForLongAbsence(string $studentId, string $courseId, string $academicYear, string $oldEnrollStatus, string $changedBy): bool
+    {
+        $studentId = trim($studentId);
+        $courseId = trim($courseId);
+        $academicYear = trim($academicYear);
+        if ($studentId === '' || $courseId === '' || $academicYear === '') {
+            return false;
+        }
+
+        require_once BASE_PATH . '/models/StudentEnrollmentModel.php';
+        (new StudentEnrollmentModel())->ensureEnrollStatusValues();
+
+        $this->db->begin_transaction();
+        $status = 'Inactive';
+        $studentSql = "UPDATE `{$this->table}` SET `student_status` = ?
+                       WHERE `student_id` = ? AND `student_status` = 'Active'";
+        $studentStmt = $this->db->prepare($studentSql);
+        if (!$studentStmt) {
+            $this->db->rollback();
+            return false;
+        }
+        $studentStmt->bind_param('ss', $status, $studentId);
+        $studentOk = $studentStmt->execute() && $studentStmt->affected_rows === 1;
+        $studentStmt->close();
+        if (!$studentOk) {
+            $this->db->rollback();
+            return false;
+        }
+
+        $enrollStatus = 'Long Absent';
+        $enrollSql = "UPDATE `student_enroll` SET `student_enroll_status` = ?
+                      WHERE `student_id` = ? AND `course_id` = ? AND `academic_year` = ?
+                        AND `student_enroll_status` IN ('Following', 'Internship')";
+        $enrollStmt = $this->db->prepare($enrollSql);
+        if (!$enrollStmt) {
+            $this->db->rollback();
+            return false;
+        }
+        $enrollStmt->bind_param('ssss', $enrollStatus, $studentId, $courseId, $academicYear);
+        $enrollOk = $enrollStmt->execute() && $enrollStmt->affected_rows >= 1;
+        $enrollStmt->close();
+        if (!$enrollOk) {
+            $this->db->rollback();
+            return false;
+        }
+        $this->db->commit();
+
+        $this->syncUserActiveWithStudentStatus($studentId);
+        $by = trim($changedBy) !== '' ? $changedBy : 'staff';
+        $reason = 'Continuously absent for more than 2 months';
+        $this->logStatusChange($studentId, 'Active', 'Inactive', $reason, $by);
+        $prior = trim($oldEnrollStatus) !== '' ? $oldEnrollStatus : 'Following';
+        $this->logStatusChange($studentId, $prior, 'Long Absent', $reason, $by);
+        return true;
+    }
 }
 

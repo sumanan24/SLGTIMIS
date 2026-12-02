@@ -190,10 +190,7 @@ class AdminController extends Controller {
                 return;
             }
             
-            // Hash the new password using SHA256 (matching system format)
-            $passwordHash = hash('sha256', $newPassword);
-            
-            // Reset password
+            $passwordHash = password_hash($newPassword, PASSWORD_DEFAULT);
             $result = $userModel->resetPassword($userId, $passwordHash, $_SESSION['user_id']);
             
             if ($result) {

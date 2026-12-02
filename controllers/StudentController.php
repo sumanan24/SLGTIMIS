@@ -5820,5 +5820,237 @@ class StudentController extends Controller {
         }
         exit;
     }
+
+    /**
+     * ADM, SAO, system admin, and the Director may mark long-absent students inactive.
+     */
+    private function canBulkInactiveStudents(): bool
+    {
+        if (!isset($_SESSION['user_id'])) {
+            return false;
+        }
+        if ($this->isAdmOrSao()) {
+            return true;
+        }
+        require_once BASE_PATH . '/models/UserModel.php';
+        return (new UserModel())->getUserRole((int) $_SESSION['user_id']) === 'DIR';
+    }
+
+    /**
+     * Department lock for HOD / instructors. Empty string means all departments.
+     */
+    private function longAbsentDepartmentScope(): string
+    {
+        if (!$this->isDepartmentRestricted()) {
+            return '';
+        }
+        $dept = $this->getUserDepartment();
+        return $dept ? (string) $dept : '__none__';
+    }
+
+    /** Accept only an academic year such as 2026/2027. */
+    private function longAbsentAcademicYear(string $value): string
+    {
+        $value = trim($value);
+        return preg_match('/^\d{4}\/\d{4}$/', $value) ? $value : '';
+    }
+
+    /** Accept Full time or Part time. Stored values are Full and Part. */
+    private function longAbsentCourseMode(string $value): string
+    {
+        $value = strtoupper(trim($value));
+        if ($value === 'FULL' || $value === 'FULL TIME') {
+            return 'Full';
+        }
+        if ($value === 'PART' || $value === 'PART TIME') {
+            return 'Part';
+        }
+        return '';
+    }
+
+    private function longAbsentBackUrl(string $departmentId, string $academicYear, string $courseMode = ''): string
+    {
+        $query = [];
+        if ($departmentId !== '' && $departmentId !== '__none__') {
+            $query['department_id'] = $departmentId;
+        }
+        if ($academicYear !== '') {
+            $query['academic_year'] = $academicYear;
+        }
+        if ($courseMode !== '') {
+            $query['course_mode'] = $courseMode;
+        }
+        $url = 'students/long-absent';
+        if ($query !== []) {
+            $url .= '?' . http_build_query($query);
+        }
+        return $url;
+    }
+
+    /**
+     * Students continuously absent for more than 2 months, grouped by department.
+     */
+    public function longAbsent()
+    {
+        if (!isset($_SESSION['user_id'])) {
+            $this->redirect('login');
+            return;
+        }
+        if (isset($_SESSION['user_table']) && $_SESSION['user_table'] === 'student') {
+            $_SESSION['error'] = 'Access denied. Students cannot access this page.';
+            $this->redirect('student/dashboard');
+            return;
+        }
+        if (!$this->requireModule('students', 'view')) {
+            return;
+        }
+
+        $locked = $this->longAbsentDepartmentScope();
+        $requested = trim((string) $this->get('department_id', ''));
+        $departmentId = $locked !== '' ? $locked : $requested;
+        $academicYear = $this->longAbsentAcademicYear((string) $this->get('academic_year', ''));
+        $courseMode = $this->longAbsentCourseMode((string) $this->get('course_mode', ''));
+        $studentModel = $this->model('StudentModel');
+        if ($departmentId === '__none__') {
+            $rows = [];
+        } else {
+            $rows = $studentModel->findContinuouslyAbsent($departmentId, 2, $academicYear, $courseMode);
+        }
+
+        $groups = [];
+        foreach ($rows as $row) {
+            $key = (string) ($row['department_id'] ?? '');
+            if (!isset($groups[$key])) {
+                $groups[$key] = [
+                    'department_id' => $key,
+                    'department_name' => (string) ($row['department_name'] ?? 'Department'),
+                    'rows' => [],
+                ];
+            }
+            $groups[$key]['rows'][] = $row;
+        }
+
+        if (empty($_SESSION['long_absent_csrf'])) {
+            $_SESSION['long_absent_csrf'] = bin2hex(random_bytes(16));
+        }
+
+        $departments = [];
+        if ($locked === '') {
+            $departments = $this->model('DepartmentModel')->getAll();
+        }
+
+        return $this->view('students/long-absent', [
+            'title' => 'Long absent students',
+            'page' => 'students-long-absent',
+            'groups' => array_values($groups),
+            'totalStudents' => count($rows),
+            'departments' => $departments,
+            'academicYears' => $studentModel->getAcademicYears(),
+            'departmentId' => $departmentId === '__none__' ? '' : $departmentId,
+            'academicYear' => $academicYear,
+            'courseMode' => $courseMode,
+            'departmentLocked' => $locked !== '',
+            'canBulkInactive' => $this->canBulkInactiveStudents(),
+            'csrfToken' => (string) $_SESSION['long_absent_csrf'],
+        ]);
+    }
+
+    /**
+     * Mark the selected long-absent students Inactive and set enrolment to Long Absent.
+     */
+    public function bulkInactiveLongAbsent()
+    {
+        if (!isset($_SESSION['user_id'])) {
+            $this->redirect('login');
+            return;
+        }
+        if (isset($_SESSION['user_table']) && $_SESSION['user_table'] === 'student') {
+            $this->redirect('student/dashboard');
+            return;
+        }
+        if (!$this->requireModule('students', 'view')) {
+            return;
+        }
+        $locked = $this->longAbsentDepartmentScope();
+        $departmentId = $locked !== '' ? $locked : trim((string) $this->post('department_id', ''));
+        $academicYear = $this->longAbsentAcademicYear((string) $this->post('academic_year', ''));
+        $courseMode = $this->longAbsentCourseMode((string) $this->post('course_mode', ''));
+        $back = $this->longAbsentBackUrl($departmentId, $academicYear, $courseMode);
+
+        if (!$this->canBulkInactiveStudents()) {
+            $_SESSION['error'] = 'Only ADM, SAO, and the Director can mark these students inactive.';
+            $this->redirect($back);
+            return;
+        }
+
+        $sent = (string) $this->post('csrf_token', '');
+        $known = (string) ($_SESSION['long_absent_csrf'] ?? '');
+        $_SESSION['long_absent_csrf'] = bin2hex(random_bytes(16));
+        if ($known === '' || !hash_equals($known, $sent)) {
+            $_SESSION['error'] = 'The page expired. Open the list again and choose the students.';
+            $this->redirect($back);
+            return;
+        }
+
+        $posted = $this->post('student_ids', []);
+        if (!is_array($posted)) {
+            $posted = [];
+        }
+        $wanted = [];
+        foreach ($posted as $id) {
+            $id = trim((string) $id);
+            if ($id !== '' && strlen($id) <= 50) {
+                $wanted[$id] = true;
+            }
+            if (count($wanted) >= 400) {
+                break;
+            }
+        }
+        if ($wanted === []) {
+            $_SESSION['error'] = 'Select at least one student.';
+            $this->redirect($back);
+            return;
+        }
+
+        $studentModel = $this->model('StudentModel');
+        $rows = $departmentId === '__none__' ? [] : $studentModel->findContinuouslyAbsent($departmentId, 2, $academicYear, $courseMode);
+        $eligible = [];
+        foreach ($rows as $row) {
+            $eligible[(string) $row['student_id']] = $row;
+        }
+
+        $changedBy = (string) ($_SESSION['user_name'] ?? $_SESSION['user_id'] ?? 'staff');
+        $done = 0;
+        $skipped = 0;
+        foreach (array_keys($wanted) as $id) {
+            if (!isset($eligible[$id])) {
+                $skipped++;
+                continue;
+            }
+            $row = $eligible[$id];
+            $ok = $studentModel->inactivateForLongAbsence(
+                $id,
+                (string) ($row['course_id'] ?? ''),
+                (string) ($row['academic_year'] ?? ''),
+                (string) ($row['student_enroll_status'] ?? 'Following'),
+                $changedBy
+            );
+            if ($ok) {
+                $done++;
+            } else {
+                $skipped++;
+            }
+        }
+
+        if ($done > 0) {
+            $_SESSION['message'] = $done . ' student' . ($done === 1 ? '' : 's') . ' marked inactive. Enrolment is now Long Absent, and they cannot sign in.';
+            if ($skipped > 0) {
+                $_SESSION['message'] .= ' ' . $skipped . ' could not be updated.';
+            }
+        } else {
+            $_SESSION['error'] = 'No student was updated. The list may have changed. Refresh and try again.';
+        }
+        $this->redirect($back);
+    }
 }
 

@@ -182,8 +182,8 @@
                                                 <i class="fas fa-unlock me-1"></i>Unlock
                                             </button>
                                         <?php endif; ?>
-                                        <button class="btn btn-sm btn-primary reset-password-btn" data-user-id="<?php echo $user['user_id']; ?>" data-username="<?php echo htmlspecialchars($user['user_name']); ?>">
-                                            <i class="fas fa-key me-1"></i>Reset Password
+                                        <button type="button" class="btn btn-sm btn-primary reset-password-btn" data-user-id="<?php echo $user['user_id']; ?>" data-username="<?php echo htmlspecialchars($user['user_name']); ?>">
+                                            <i class="fas fa-key me-1"></i>Change Password
                                         </button>
                                     </td>
                                 </tr>
@@ -216,31 +216,30 @@
     </div>
 </div>
 
-<!-- Reset Password Modal -->
+<!-- Change Password Modal -->
 <div class="modal fade" id="resetPasswordModal" tabindex="-1">
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title">Reset Password</h5>
+                <h5 class="modal-title">Change Password</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <form id="resetPasswordForm">
                 <div class="modal-body">
-                    <p>Reset password for user: <strong id="resetPasswordUsername"></strong></p>
+                    <p>Set a new password for <strong id="resetPasswordUsername"></strong>. They can sign in with it immediately.</p>
                     <div class="mb-3">
-                        <label for="newPassword" class="form-label">New Password</label>
-                        <input type="password" class="form-control" id="newPassword" name="new_password" required minlength="6" placeholder="Enter new password (minimum 6 characters)">
-                        <div class="form-text">Password must be at least 6 characters long.</div>
+                        <label for="newPassword" class="form-label">New password</label>
+                        <input type="password" class="form-control" id="newPassword" name="new_password" required minlength="6" autocomplete="new-password" placeholder="Minimum 6 characters">
                     </div>
                     <div class="mb-3">
-                        <label for="confirmPassword" class="form-label">Confirm Password</label>
-                        <input type="password" class="form-control" id="confirmPassword" name="confirm_password" required minlength="6" placeholder="Confirm new password">
+                        <label for="confirmPassword" class="form-label">Confirm password</label>
+                        <input type="password" class="form-control" id="confirmPassword" name="confirm_password" required minlength="6" autocomplete="new-password" placeholder="Type the same password again">
                     </div>
                     <input type="hidden" id="resetUserId" name="user_id">
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-primary">Reset Password</button>
+                    <button type="submit" class="btn btn-primary">Change Password</button>
                 </div>
             </form>
         </div>
@@ -324,7 +323,7 @@ document.addEventListener('DOMContentLoaded', function() {
         .then(response => response.json())
         .then(data => {
             if (data.success) {
-                alert('Password reset successfully!');
+                alert('Password changed successfully!');
                 resetPasswordModal.hide();
                 document.getElementById('resetPasswordForm').reset();
             } else {

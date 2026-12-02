@@ -55,6 +55,8 @@ return [
     'student/my-timetable' => 'StudentAcademicController@timetable',
     'student/training-programmes' => 'StudentAcademicController@programmes',
     'students' => 'StudentController@index',
+    'students/long-absent' => 'StudentController@longAbsent',
+    'students/long-absent/inactive' => 'StudentController@bulkInactiveLongAbsent',
     'students/view' => 'StudentController@show',
     'students/profile-photo' => 'StudentController@profilePhoto',
     'students/profile-photo/search' => 'StudentController@profilePhotoSearch',

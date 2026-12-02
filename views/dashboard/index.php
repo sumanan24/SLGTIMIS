@@ -2,16 +2,13 @@
 /**
  * Main dashboard (admin / management view).
  * Sections live in views/dashboard/partials/: students, hostel, staff.
- * Charts are declared with <canvas data-chart='{json}'> and drawn by the script at the bottom.
+ * Figures are shown in tables: a count and that count as a share of the table total.
  */
 $h = function ($value) {
     return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 };
 $n = function ($value) {
     return number_format((int) $value);
-};
-$jsonAttr = function (array $data) {
-    return htmlspecialchars(json_encode($data, JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8');
 };
 $modeLabel = function ($mode) {
     if ($mode === 'Full') {
@@ -38,7 +35,39 @@ $statusNotes = [
     'Completed' => 'Not in the total',
     'Long Absent' => 'Not in the total',
 ];
-$genderColors = ['Male' => '#2563eb', 'Female' => '#ec4899'];
+$rankRows = function ($map) {
+    $rows = [];
+    foreach ($map ?? [] as $label => $count) {
+        $label = trim((string) $label);
+        $rows[] = ['label' => $label !== '' ? $label : 'Not recorded', 'count' => (int) $count];
+    }
+    usort($rows, function ($a, $b) {
+        if ($a['count'] === $b['count']) {
+            return strcmp($a['label'], $b['label']);
+        }
+        return $b['count'] <=> $a['count'];
+    });
+    return $rows;
+};
+$renderCountTable = function (array $rows, $firstCol) use ($h, $n) {
+    $total = 0;
+    foreach ($rows as $row) {
+        $total += (int) $row['count'];
+    }
+    if ($rows === []) {
+        echo '<p class="dh-empty">No records.</p>';
+        return;
+    }
+    echo '<div class="table-responsive"><table class="dh-table">';
+    echo '<thead><tr><th>' . $h($firstCol) . '</th><th class="num">Students</th><th class="num">Share</th></tr></thead><tbody>';
+    foreach ($rows as $row) {
+        $share = $total > 0 ? number_format(((int) $row['count']) / $total * 100, 1) . '%' : '0%';
+        echo '<tr><td>' . $h($row['label']) . '</td><td class="num">' . $n($row['count']) . '</td><td class="num">' . $h($share) . '</td></tr>';
+    }
+    $footShare = $total > 0 ? '100%' : '0%';
+    echo '</tbody><tfoot><tr><td>Total</td><td class="num">' . $n($total) . '</td><td class="num">' . $footShare . '</td></tr></tfoot>';
+    echo '</table></div>';
+};
 
 // The institute runs on Sri Lanka time; do not depend on the server's default timezone.
 $now = new DateTime('now', new DateTimeZone('Asia/Colombo'));
@@ -52,37 +81,17 @@ $canViewStaff = !empty($canViewStaff);
 $canViewCourses = !empty($canViewCourses);
 $canViewDepartments = !empty($canViewDepartments);
 
-$labelsOf = function ($map) {
-    return array_map('strval', array_keys($map ?? []));
-};
-$valuesOf = function ($map) {
-    return array_map('intval', array_values($map ?? []));
-};
-$colorsFor = function (array $labels, array $named) use ($palette) {
-    $out = [];
-    foreach ($labels as $i => $label) {
-        $out[] = $named[$label] ?? $palette[$i % count($palette)];
-    }
-    return $out;
-};
-$barColors = function (int $count) use ($palette) {
-    $out = [];
-    for ($i = 0; $i < $count; $i++) {
-        $out[] = $palette[$i % count($palette)];
-    }
-    return $out;
-};
-
-$deptLabels = [];
-$deptValues = [];
+$departmentRows = [];
 foreach ($departmentStats ?? [] as $dept) {
-    $deptLabels[] = (string) ($dept['name'] ?? $dept['department_name'] ?? '');
-    $deptValues[] = (int) ($dept['count'] ?? 0);
+    $name = trim((string) ($dept['name'] ?? $dept['department_name'] ?? ''));
+    $departmentRows[] = ['label' => $name !== '' ? $name : 'Not recorded', 'count' => (int) ($dept['count'] ?? 0)];
 }
-$districtLabels = $labelsOf($districtStats ?? []);
-$provinceLabels = $labelsOf($provinceStats ?? []);
-$genderLabels = $labelsOf($genderStats ?? []);
-$religionLabels = $labelsOf($religionStats ?? []);
+usort($departmentRows, function ($a, $b) {
+    if ($a['count'] === $b['count']) {
+        return strcmp($a['label'], $b['label']);
+    }
+    return $b['count'] <=> $a['count'];
+});
 $hasCourseTable = false;
 foreach ($courseEnrollmentByDepartment ?? [] as $d) {
     if (!empty($d['nvq_levels'])) {
@@ -99,9 +108,8 @@ $navItems[] = ['sec-hostel', 'fa-bed', 'Hostel'];
 if ($canViewStaff) {
     $navItems[] = ['sec-staff', 'fa-chalkboard-user', 'Staff'];
 }
-$navItems[] = ['sec-analytics', 'fa-chart-pie', 'Analytics'];
+$navItems[] = ['sec-analytics', 'fa-table', 'Breakdown'];
 ?>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 <style>
     .dash-page {
         --ink: #0f172a;
@@ -254,6 +262,7 @@ $navItems[] = ['sec-analytics', 'fa-chart-pie', 'Analytics'];
     }
     .dh-table td { padding: 0.65rem 0.85rem; border-bottom: 1px solid #eef2f7; vertical-align: middle; }
     .dh-table tbody tr:last-child td { border-bottom: 0; }
+    .dh-table tbody tr:hover > td { background: #f8fafc; }
     .dh-table .num { text-align: right; font-variant-numeric: tabular-nums; }
     .dh-table tfoot td { background: var(--bg-soft); font-weight: 800; border-top: 1px solid var(--line); }
     .dh-table .th-dot { display: inline-block; width: 0.55rem; height: 0.55rem; border-radius: 50%; margin-right: 0.3rem; vertical-align: 0.05rem; }
@@ -398,6 +407,7 @@ $navItems[] = ['sec-analytics', 'fa-chart-pie', 'Analytics'];
         <nav class="dh-actions" aria-label="Quick actions">
             <?php if ($canViewStudents): ?>
                 <a class="dh-action" href="<?php echo APP_URL; ?>/students"><i class="fas fa-user-graduate"></i> Students</a>
+                <a class="dh-action alt" href="<?php echo APP_URL; ?>/students/long-absent"><i class="fas fa-user-clock"></i> Long absent</a>
             <?php endif; ?>
             <?php if ($canViewStaff): ?>
                 <a class="dh-action" href="<?php echo APP_URL; ?>/staff"><i class="fas fa-chalkboard-user"></i> Staff</a>
@@ -457,81 +467,41 @@ $navItems[] = ['sec-analytics', 'fa-chart-pie', 'Analytics'];
         <?php require BASE_PATH . '/views/dashboard/partials/staff.php'; ?>
     <?php endif; ?>
 
-    <?php /* ================= Analytics ================= */ ?>
+    <?php /* ================= Breakdown tables ================= */ ?>
     <section class="dh-section tone-blue" id="sec-analytics">
         <div class="dh-sec-head">
-            <span class="dh-sec-icon"><i class="fas fa-chart-pie"></i></span>
+            <span class="dh-sec-icon"><i class="fas fa-table"></i></span>
             <div>
-                <h2>Student analytics</h2>
-                <p>Active students who are Following, across all academic years</p>
-            </div>
-        </div>
-
-        <div class="dh-grid-2 wide-left">
-            <div class="dh-card">
-                <div class="dh-card-head"><h3>By gender</h3></div>
-                <div class="dh-card-body">
-                    <?php if (empty($genderStats)): ?>
-                        <p class="dh-empty"><i class="fas fa-chart-pie"></i>No records.</p>
-                    <?php else: ?>
-                        <div class="dh-donut-wrap">
-                            <div class="dh-chart" style="height:220px"><canvas role="img" aria-label="Students by gender" data-chart="<?php echo $jsonAttr(['type' => 'doughnut', 'labels' => $genderLabels, 'values' => $valuesOf($genderStats), 'colors' => $colorsFor($genderLabels, $genderColors)]); ?>"></canvas></div>
-                            <ul class="dh-legend">
-                                <?php $gc = $colorsFor($genderLabels, $genderColors); $gi = 0; foreach ($genderStats as $label => $count): ?>
-                                    <li><span class="dot" style="background:<?php echo $h($gc[$gi]); ?>"></span><span class="name"><?php echo $h($label); ?></span><span class="val"><?php echo $n($count); ?></span></li>
-                                <?php $gi++; endforeach; ?>
-                            </ul>
-                        </div>
-                    <?php endif; ?>
-                </div>
-            </div>
-            <div class="dh-card">
-                <div class="dh-card-head"><h3>By department</h3><span>Students per department</span></div>
-                <div class="dh-card-body">
-                    <?php if (empty($deptLabels)): ?>
-                        <p class="dh-empty"><i class="fas fa-building"></i>No records.</p>
-                    <?php else: ?>
-                        <div class="dh-chart" style="height:<?php echo (int) max(240, count($deptLabels) * 38); ?>px"><canvas role="img" aria-label="Students by department" data-chart="<?php echo $jsonAttr(['type' => 'bar', 'horizontal' => true, 'labels' => $deptLabels, 'datasets' => [['label' => 'Students', 'data' => $deptValues, 'colors' => $barColors(count($deptLabels))]]]); ?>"></canvas></div>
-                    <?php endif; ?>
-                </div>
+                <h2>Student breakdown</h2>
+                <p>Students who are Following, across all academic years. Share is that row as a percentage of the table total.</p>
             </div>
         </div>
 
         <div class="dh-grid-2">
             <div class="dh-card">
-                <div class="dh-card-head"><h3>By religion</h3></div>
-                <div class="dh-card-body">
-                    <?php if (empty($religionStats)): ?>
-                        <p class="dh-empty"><i class="fas fa-chart-column"></i>No records.</p>
-                    <?php else: ?>
-                        <div class="dh-chart"><canvas role="img" aria-label="Students by religion" data-chart="<?php echo $jsonAttr(['type' => 'bar', 'horizontal' => false, 'labels' => $religionLabels, 'datasets' => [['label' => 'Students', 'data' => $valuesOf($religionStats), 'colors' => $barColors(count($religionLabels))]]]); ?>"></canvas></div>
-                    <?php endif; ?>
-                </div>
+                <div class="dh-card-head"><h3>By gender</h3><span>Largest group first</span></div>
+                <?php $renderCountTable($rankRows($genderStats ?? []), 'Gender'); ?>
             </div>
             <div class="dh-card">
-                <div class="dh-card-head"><h3>By province</h3></div>
-                <div class="dh-card-body">
-                    <?php if (empty($provinceStats)): ?>
-                        <p class="dh-empty"><i class="fas fa-map"></i>No records.</p>
-                    <?php else: ?>
-                        <?php $manyProvinces = count($provinceLabels) > 8; ?>
-                        <div class="dh-chart" style="height:<?php echo $manyProvinces ? (int) max(240, count($provinceLabels) * 32) : 260; ?>px"><canvas role="img" aria-label="Students by province" data-chart="<?php echo $jsonAttr($manyProvinces
-                            ? ['type' => 'bar', 'horizontal' => true, 'labels' => $provinceLabels, 'datasets' => [['label' => 'Students', 'data' => $valuesOf($provinceStats), 'colors' => $barColors(count($provinceLabels))]]]
-                            : ['type' => 'doughnut', 'labels' => $provinceLabels, 'values' => $valuesOf($provinceStats), 'colors' => $barColors(count($provinceLabels))]); ?>"></canvas></div>
-                    <?php endif; ?>
-                </div>
+                <div class="dh-card-head"><h3>By department</h3><span>Largest group first</span></div>
+                <?php $renderCountTable($departmentRows, 'Department'); ?>
+            </div>
+        </div>
+
+        <div class="dh-grid-2">
+            <div class="dh-card">
+                <div class="dh-card-head"><h3>By religion</h3><span>Largest group first</span></div>
+                <?php $renderCountTable($rankRows($religionStats ?? []), 'Religion'); ?>
+            </div>
+            <div class="dh-card">
+                <div class="dh-card-head"><h3>By province</h3><span>Largest group first</span></div>
+                <?php $renderCountTable($rankRows($provinceStats ?? []), 'Province'); ?>
             </div>
         </div>
 
         <div class="dh-card" style="margin-bottom:1rem">
-            <div class="dh-card-head"><h3>Top 10 districts</h3><span>Students per district</span></div>
-            <div class="dh-card-body">
-                <?php if (empty($districtStats)): ?>
-                    <p class="dh-empty"><i class="fas fa-location-dot"></i>No records.</p>
-                <?php else: ?>
-                    <div class="dh-chart" style="height:<?php echo (int) max(240, count($districtLabels) * 34); ?>px"><canvas role="img" aria-label="Students by district" data-chart="<?php echo $jsonAttr(['type' => 'bar', 'horizontal' => true, 'labels' => $districtLabels, 'datasets' => [['label' => 'Students', 'data' => $valuesOf($districtStats), 'colors' => $barColors(count($districtLabels))]]]); ?>"></canvas></div>
-                <?php endif; ?>
-            </div>
+            <div class="dh-card-head"><h3>Top 10 districts</h3><span>Largest group first</span></div>
+            <?php $renderCountTable($rankRows($districtStats ?? []), 'District'); ?>
         </div>
 
         <div class="dh-card">
@@ -539,8 +509,7 @@ $navItems[] = ['sec-analytics', 'fa-chart-pie', 'Analytics'];
                 <div class="dh-card-head"><h3>Course enrolment by department</h3></div>
                 <p class="dh-empty"><i class="fas fa-book-open"></i>No course enrolment found.</p>
             <?php else: ?>
-                <details class="dh-details">
-                    <summary><i class="fas fa-book-open text-primary"></i> Course enrolment by department <small>Following students · tap to expand</small></summary>
+                <div class="dh-card-head"><h3>Course enrolment by department</h3><span>Following students · female, male, and total</span></div>
                     <div class="table-responsive">
                         <table class="dh-table">
                             <thead>
@@ -572,7 +541,6 @@ $navItems[] = ['sec-analytics', 'fa-chart-pie', 'Analytics'];
                             </tbody>
                         </table>
                     </div>
-                </details>
             <?php endif; ?>
         </div>
     </section>
@@ -602,60 +570,5 @@ document.addEventListener('DOMContentLoaded', function () {
     // The scrolling element is whichever ancestor scrolls in this layout, so listen on capture.
     window.addEventListener('scroll', spy, true);
     spy();
-
-    /* ---- Charts: every <canvas data-chart='{json}'> ---- */
-    if (typeof Chart === 'undefined') { return; }
-    Chart.defaults.font.family = 'inherit';
-    Chart.defaults.color = '#475569';
-    var gridColor = '#e8edf5';
-
-    function sum(a) { return (a || []).reduce(function (s, v) { return s + (+v || 0); }, 0); }
-    function empty(canvas) {
-        var p = document.createElement('p');
-        p.className = 'dh-empty';
-        p.textContent = 'No records.';
-        canvas.parentNode.replaceChildren(p);
-    }
-    function doughnut(canvas, c) {
-        var labels = [], values = [], colors = [];
-        (c.labels || []).forEach(function (l, i) {
-            if ((c.values[i] || 0) > 0) { labels.push(l); values.push(c.values[i]); colors.push(c.colors[i]); }
-        });
-        if (!values.length) { return empty(canvas); }
-        new Chart(canvas, {
-            type: 'doughnut',
-            data: { labels: labels, datasets: [{ data: values, backgroundColor: colors, borderWidth: 3, borderColor: '#fff', hoverOffset: 6 }] },
-            options: { responsive: true, maintainAspectRatio: false, cutout: '64%', plugins: { legend: { display: false } } }
-        });
-    }
-    function bar(canvas, c) {
-        var all = [];
-        (c.datasets || []).forEach(function (d) { all = all.concat(d.data); });
-        if (!sum(all)) { return empty(canvas); }
-        var horizontal = !!c.horizontal, stacked = !!c.stacked;
-        new Chart(canvas, {
-            type: 'bar',
-            data: {
-                labels: c.labels,
-                datasets: c.datasets.map(function (d) {
-                    return { label: d.label, data: d.data, backgroundColor: d.colors || d.color, borderRadius: 6, maxBarThickness: 30 };
-                })
-            },
-            options: {
-                indexAxis: horizontal ? 'y' : 'x',
-                responsive: true, maintainAspectRatio: false,
-                plugins: { legend: { display: c.datasets.length > 1, position: 'bottom', labels: { usePointStyle: true, boxWidth: 8, padding: 14 } } },
-                scales: {
-                    x: { stacked: stacked, beginAtZero: true, grid: { display: !horizontal ? false : true, color: gridColor }, ticks: { precision: 0 } },
-                    y: { stacked: stacked, beginAtZero: true, grid: { display: horizontal ? false : true, color: gridColor }, ticks: { precision: 0 } }
-                }
-            }
-        });
-    }
-    document.querySelectorAll('canvas[data-chart]').forEach(function (canvas) {
-        var c;
-        try { c = JSON.parse(canvas.getAttribute('data-chart')); } catch (e) { return; }
-        if (c.type === 'doughnut') { doughnut(canvas, c); } else { bar(canvas, c); }
-    });
 });
 </script>

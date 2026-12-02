@@ -1,7 +1,7 @@
 <?php
 /**
  * Dashboard section: working staff by employment type, by category (position) and by department.
- * Uses $h, $n, $jsonAttr, $palette from views/dashboard/index.php.
+ * Uses $h, $n, $palette from views/dashboard/index.php.
  */
 $staffTypes = $staffBreakdown['types'];
 $staffTotals = $staffBreakdown['totals'];
@@ -18,14 +18,6 @@ $typeLabel = function ($type) {
     $short = ['On Contract' => 'Contract', 'Visiting Lecturer' => 'Visiting'];
     return $short[$type] ?? $type;
 };
-$typeIcon = function ($type) {
-    $icons = ['Permanent' => 'fa-user-check', 'On Contract' => 'fa-file-signature', 'Visiting Lecturer' => 'fa-person-chalkboard'];
-    return $icons[$type] ?? 'fa-user';
-};
-$staffValues = [];
-foreach ($staffTypes as $type) {
-    $staffValues[] = (int) ($staffTotals[$type] ?? 0);
-}
 $dash = '<span class="dh-muted">–</span>';
 ?>
 <section class="dh-section tone-violet" id="sec-staff">
@@ -33,7 +25,7 @@ $dash = '<span class="dh-muted">–</span>';
         <span class="dh-sec-icon"><i class="fas fa-chalkboard-user"></i></span>
         <div>
             <h2>Staff</h2>
-            <p>Working staff by category and employment type</p>
+            <p>Working staff by employment type, category, and department. Share is that row as a percentage of all working staff.</p>
         </div>
         <a class="dh-link" href="<?php echo APP_URL; ?>/staff">Open staff list <i class="fas fa-arrow-right ms-1"></i></a>
     </div>
@@ -41,19 +33,37 @@ $dash = '<span class="dh-muted">–</span>';
     <div class="dh-grid-2 wide-left">
         <div class="dh-card">
             <div class="dh-card-head"><h3>Employment type</h3><span><?php echo $n($staffTotals['all'] ?? 0); ?> working staff</span></div>
-            <div class="dh-card-body">
-                <div class="dh-donut-wrap">
-                    <div class="dh-chart" style="height:210px"><canvas role="img" aria-label="Staff by employment type" data-chart="<?php echo $jsonAttr(['type' => 'doughnut', 'labels' => array_map($typeLabel, $staffTypes), 'values' => $staffValues, 'colors' => array_values($typeColors)]); ?>"></canvas></div>
-                    <ul class="dh-legend">
-                        <?php foreach ($staffTypes as $type): ?>
-                            <li>
-                                <span class="dot" style="background:<?php echo $h($typeColors[$type]); ?>"></span>
-                                <span class="name"><i class="fas <?php echo $typeIcon($type); ?> me-1" style="color:<?php echo $h($typeColors[$type]); ?>"></i><?php echo $h($typeLabel($type)); ?></span>
-                                <span class="val"><?php echo $n($staffTotals[$type] ?? 0); ?></span>
-                            </li>
+            <div class="table-responsive">
+                <table class="dh-table">
+                    <thead>
+                        <tr>
+                            <th>Employment type</th>
+                            <th class="num">Staff</th>
+                            <th class="num">Share</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php
+                        $staffAll = (int) ($staffTotals['all'] ?? 0);
+                        foreach ($staffTypes as $type):
+                            $typeCount = (int) ($staffTotals[$type] ?? 0);
+                            $typeShare = $staffAll > 0 ? number_format($typeCount / $staffAll * 100, 1) . '%' : '0%';
+                        ?>
+                            <tr>
+                                <td><?php echo $h($type); ?></td>
+                                <td class="num"><?php echo $n($typeCount); ?></td>
+                                <td class="num"><?php echo $h($typeShare); ?></td>
+                            </tr>
                         <?php endforeach; ?>
-                    </ul>
-                </div>
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <td>Total</td>
+                            <td class="num"><?php echo $n($staffAll); ?></td>
+                            <td class="num">100%</td>
+                        </tr>
+                    </tfoot>
+                </table>
             </div>
         </div>
 

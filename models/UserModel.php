@@ -304,9 +304,10 @@ class UserModel extends Model {
      */
     public function resetPassword($userId, $newPasswordHash, $resetBy = null) {
         $this->addLockFieldsIfNotExists();
+        $this->ensureMustChangePasswordColumn();
         
         $sql = "UPDATE `{$this->table}` 
-                SET `user_password_hash` = ? 
+                SET `user_password_hash` = ?, `must_change_password` = 0
                 WHERE `user_id` = ?";
         
         $stmt = $this->db->prepare($sql);

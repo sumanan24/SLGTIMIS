@@ -1,23 +1,10 @@
 <?php
 /**
- * Dashboard section: hostel availability (ring summary + a card per hostel + room detail modal).
+ * Dashboard section: hostel availability as a table, with a room list in a modal.
  * Uses $h, $n from views/dashboard/index.php.
  */
 $hostels = $hostelOverview['hostels'] ?? [];
 $hostelTotals = $hostelOverview['totals'] ?? [];
-
-$occColor = function ($pct) {
-    $pct = (int) $pct;
-    return $pct >= 90 ? '#e11d48' : ($pct >= 70 ? '#f59e0b' : '#16a34a');
-};
-$genderTone = function ($gender) {
-    $g = strtolower((string) $gender);
-    return $g === 'male' ? 'tone-blue' : ($g === 'female' ? 'tone-pink' : 'tone-violet');
-};
-$genderIcon = function ($gender) {
-    $g = strtolower((string) $gender);
-    return $g === 'male' ? 'fa-mars' : ($g === 'female' ? 'fa-venus' : 'fa-venus-mars');
-};
 
 $hostelJson = [];
 foreach ($hostels as $hostel) {
@@ -43,7 +30,7 @@ $totalOcc = (int) ($hostelTotals['occupancy'] ?? 0);
         <span class="dh-sec-icon"><i class="fas fa-bed"></i></span>
         <div>
             <h2>Hostel availability</h2>
-            <p>Free beds right now, by hostel</p>
+            <p>Beds, occupied beds, and free beds for each hostel. Occupancy is occupied beds as a percentage of all beds.</p>
         </div>
         <a class="dh-link" href="<?php echo APP_URL; ?>/hostel-report">Open hostel report <i class="fas fa-arrow-right ms-1"></i></a>
     </div>
@@ -51,47 +38,51 @@ $totalOcc = (int) ($hostelTotals['occupancy'] ?? 0);
     <?php if (empty($hostels)): ?>
         <div class="dh-card"><p class="dh-empty"><i class="fas fa-bed"></i>No hostel rooms have been set up.</p></div>
     <?php else: ?>
-        <div class="dh-hostel-layout">
-            <div class="dh-card dh-ring-card">
-                <div class="dh-ring" style="--p:<?php echo min(100, $totalOcc); ?>;--c:<?php echo $occColor($totalOcc); ?>" role="img" aria-label="<?php echo $totalOcc; ?> percent of beds occupied">
-                    <div><strong><?php echo $totalOcc; ?>%</strong><span>Occupied</span></div>
-                </div>
-                <div>
-                    <div class="dh-mini-stats">
-                        <div class="dh-mini"><span>Beds</span><strong><?php echo $n($hostelTotals['capacity'] ?? 0); ?></strong></div>
-                        <div class="dh-mini"><span>Used</span><strong><?php echo $n($hostelTotals['allocated'] ?? 0); ?></strong></div>
-                        <div class="dh-mini good"><span>Free</span><strong><?php echo $n($hostelTotals['available'] ?? 0); ?></strong></div>
-                    </div>
-                    <p class="text-muted small mb-0 mt-2"><?php echo $n($hostelTotals['hostels'] ?? 0); ?> hostels · <?php echo $n($hostelTotals['rooms'] ?? 0); ?> rooms</p>
-                </div>
-            </div>
-
-            <div class="dh-hostel-grid">
-                <?php foreach ($hostels as $hostel): ?>
-                    <?php $occ = (int) $hostel['occupancy']; $c = $occColor($occ); ?>
-                    <article class="dh-card dh-hostel <?php echo $genderTone($hostel['gender']); ?>">
-                        <div class="dh-hostel-top">
-                            <h4><?php echo $h($hostel['name']); ?></h4>
-                            <span class="dh-tag"><i class="fas <?php echo $genderIcon($hostel['gender']); ?> me-1"></i><?php echo $h($hostel['gender'] ?: 'Mixed'); ?></span>
-                        </div>
-                        <div class="dh-free" style="--free:<?php echo $hostel['available'] > 0 ? '#16a34a' : '#e11d48'; ?>">
-                            <strong><?php echo $n($hostel['available']); ?></strong>
-                            <span>free <?php echo $hostel['available'] === 1 ? 'bed' : 'beds'; ?></span>
-                        </div>
-                        <div>
-                            <div class="dh-occ" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="<?php echo $occ; ?>" aria-label="Occupancy"><span style="width:<?php echo min(100, $occ); ?>%;--c:<?php echo $c; ?>"></span></div>
-                            <div class="dh-occ-meta mt-1"><span><?php echo $occ; ?>% occupied</span><span><?php echo $n($hostel['allocated']); ?> / <?php echo $n($hostel['capacity']); ?></span></div>
-                        </div>
-                        <div class="dh-hostel-stats">
-                            <div><span>Rooms</span><strong><?php echo $n($hostel['rooms']); ?></strong></div>
-                            <div><span>Full</span><strong><?php echo $n($hostel['full_rooms']); ?></strong></div>
-                            <div><span>Blocks</span><strong><?php echo $n($hostel['blocks']); ?></strong></div>
-                        </div>
-                        <button type="button" class="dh-btn js-hostel-more" data-hostel="<?php echo $h($hostel['id']); ?>">
-                            <i class="fas fa-circle-info"></i> More information
-                        </button>
-                    </article>
-                <?php endforeach; ?>
+        <div class="dh-card">
+            <div class="table-responsive">
+                <table class="dh-table">
+                    <thead>
+                        <tr>
+                            <th>Hostel</th>
+                            <th>For</th>
+                            <th class="num">Beds</th>
+                            <th class="num">Occupied</th>
+                            <th class="num">Free</th>
+                            <th class="num">Occupancy</th>
+                            <th class="num">Rooms</th>
+                            <th class="num">Full rooms</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($hostels as $hostel): ?>
+                            <tr>
+                                <td><?php echo $h($hostel['name']); ?></td>
+                                <td><?php echo $h($hostel['gender'] ?: 'Mixed'); ?></td>
+                                <td class="num"><?php echo $n($hostel['capacity']); ?></td>
+                                <td class="num"><?php echo $n($hostel['allocated']); ?></td>
+                                <td class="num"><?php echo $n($hostel['available']); ?></td>
+                                <td class="num"><?php echo (int) $hostel['occupancy']; ?>%</td>
+                                <td class="num"><?php echo $n($hostel['rooms']); ?></td>
+                                <td class="num"><?php echo $n($hostel['full_rooms']); ?></td>
+                                <td><button type="button" class="dh-btn js-hostel-more" data-hostel="<?php echo $h($hostel['id']); ?>">View rooms</button></td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <td>All hostels (<?php echo $n($hostelTotals['hostels'] ?? 0); ?>)</td>
+                            <td>—</td>
+                            <td class="num"><?php echo $n($hostelTotals['capacity'] ?? 0); ?></td>
+                            <td class="num"><?php echo $n($hostelTotals['allocated'] ?? 0); ?></td>
+                            <td class="num"><?php echo $n($hostelTotals['available'] ?? 0); ?></td>
+                            <td class="num"><?php echo (int) $totalOcc; ?>%</td>
+                            <td class="num"><?php echo $n($hostelTotals['rooms'] ?? 0); ?></td>
+                            <td class="num">—</td>
+                            <td></td>
+                        </tr>
+                    </tfoot>
+                </table>
             </div>
         </div>
 

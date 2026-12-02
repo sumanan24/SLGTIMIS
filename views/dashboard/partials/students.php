@@ -1,43 +1,24 @@
 <?php
 /**
  * Dashboard section: students by enrolment status and by academic year.
- * Uses $h, $n, $jsonAttr, $statusColors, $statusNotes, $nvqLabel (defined below) from views/dashboard/index.php.
+ * Uses $h, $n, $statusNotes, $nvqLabel (defined below) from views/dashboard/index.php.
  */
 $yearRows = $yearWiseStudents ?? [];
 $nvqLabel = function ($level) {
     return $level === 'BRI' ? 'Bridging' : ($level !== '' ? 'NVQ ' . $level : '—');
 };
 
-$maxYearTotal = 0;
+$currentAll = 0;
 foreach ($yearRows as $yr) {
-    $maxYearTotal = max($maxYearTotal, (int) $yr['total']);
+    $currentAll += (int) $yr['total'];
 }
 
-// Status donut (all five statuses)
-$statusLabels = array_keys($statusColors);
+$statusLabels = array_keys($statusNotes);
 $statusValues = [];
 foreach ($statusLabels as $s) {
     $statusValues[] = (int) ($enrollStatusCounts[$s] ?? 0);
 }
-
-// Stacked bars: oldest -> newest, only years that have students
-$chartYears = [];
-foreach (array_reverse($yearRows) as $yr) {
-    if (((int) $yr['total'] + (int) $yr['completed']) > 0) {
-        $chartYears[] = $yr;
-    }
-}
-$yearChart = [
-    'type' => 'bar',
-    'horizontal' => false,
-    'stacked' => true,
-    'labels' => array_map(function ($y) { return (string) $y['academic_year']; }, $chartYears),
-    'datasets' => [
-        ['label' => 'Following', 'data' => array_map(function ($y) { return (int) $y['following']; }, $chartYears), 'color' => $statusColors['Following']],
-        ['label' => 'Internship', 'data' => array_map(function ($y) { return (int) $y['internship']; }, $chartYears), 'color' => $statusColors['Internship']],
-        ['label' => 'Completed', 'data' => array_map(function ($y) { return (int) $y['completed']; }, $chartYears), 'color' => $statusColors['Completed']],
-    ],
-];
+$currentStudents = (int) ($enrollStatusCounts['Following'] ?? 0) + (int) ($enrollStatusCounts['Internship'] ?? 0);
 $dash = '<span class="dh-muted">–</span>';
 ?>
 <section class="dh-section tone-blue" id="sec-students">
@@ -45,39 +26,39 @@ $dash = '<span class="dh-muted">–</span>';
         <span class="dh-sec-icon"><i class="fas fa-user-graduate"></i></span>
         <div>
             <h2>Students</h2>
-            <p>Enrolment status and year-wise numbers</p>
+            <p>Enrolment status, then each academic year. Total means Following plus Internship.</p>
         </div>
         <a class="dh-link" href="<?php echo APP_URL; ?>/students">Open students list <i class="fas fa-arrow-right ms-1"></i></a>
     </div>
 
-    <div class="dh-grid-2 wide-left">
-        <div class="dh-card">
-            <div class="dh-card-head"><h3>Enrolment status</h3><span>All academic years</span></div>
-            <div class="dh-card-body">
-                <div class="dh-donut-wrap">
-                    <div class="dh-chart" style="height:220px"><canvas role="img" aria-label="Students by enrolment status" data-chart="<?php echo $jsonAttr(['type' => 'doughnut', 'labels' => $statusLabels, 'values' => $statusValues, 'colors' => array_values($statusColors)]); ?>"></canvas></div>
-                    <ul class="dh-legend">
-                        <?php foreach ($statusLabels as $i => $s): ?>
-                            <li>
-                                <span class="dot" style="background:<?php echo $h($statusColors[$s]); ?>"></span>
-                                <span><span class="name"><?php echo $h($s); ?></span><br><span class="note"><?php echo $h($statusNotes[$s]); ?></span></span>
-                                <span class="val"><?php echo $n($statusValues[$i]); ?></span>
-                            </li>
-                        <?php endforeach; ?>
-                    </ul>
-                </div>
-            </div>
-        </div>
-
-        <div class="dh-card">
-            <div class="dh-card-head"><h3>Students per academic year</h3><span>Following · Internship · Completed</span></div>
-            <div class="dh-card-body">
-                <?php if (empty($chartYears)): ?>
-                    <p class="dh-empty"><i class="fas fa-chart-column"></i>No students recorded yet.</p>
-                <?php else: ?>
-                    <div class="dh-chart"><canvas role="img" aria-label="Students per academic year" data-chart="<?php echo $jsonAttr($yearChart); ?>"></canvas></div>
-                <?php endif; ?>
-            </div>
+    <div class="dh-card" style="margin-bottom:1rem">
+        <div class="dh-card-head"><h3>Enrolment status</h3><span>All academic years</span></div>
+        <div class="table-responsive">
+            <table class="dh-table">
+                <thead>
+                    <tr>
+                        <th>Status</th>
+                        <th class="num">Students</th>
+                        <th>Counted in the student total</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($statusLabels as $i => $s): ?>
+                        <tr>
+                            <td><?php echo $h($s); ?></td>
+                            <td class="num"><?php echo $n($statusValues[$i]); ?></td>
+                            <td><?php echo $h($statusNotes[$s]); ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <td>Current students</td>
+                        <td class="num"><?php echo $n($currentStudents); ?></td>
+                        <td>Following + Internship</td>
+                    </tr>
+                </tfoot>
+            </table>
         </div>
     </div>
 
@@ -102,7 +83,7 @@ $dash = '<span class="dh-muted">–</span>';
                             <th class="num"><span class="th-dot" style="background:<?php echo $statusColors['Completed']; ?>"></span>Completed</th>
                             <th class="num">Female</th>
                             <th class="num">Male</th>
-                            <th style="min-width:110px">Share</th>
+                            <th class="num">Share of current</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -111,7 +92,7 @@ $dash = '<span class="dh-muted">–</span>';
                             $hasData = ((int) $yr['total'] + (int) $yr['completed']) > 0;
                             $hasCurrent = (int) $yr['total'] > 0;
                             $collapseId = 'dhYear' . $i;
-                            $pct = $maxYearTotal > 0 ? round(((int) $yr['total']) / $maxYearTotal * 100) : 0;
+                            $pct = $currentAll > 0 ? number_format(((int) $yr['total']) / $currentAll * 100, 1) : '0.0';
                         ?>
                         <tr class="dh-year-row <?php echo $hasData ? 'is-clickable' : ''; ?>">
                             <td>
@@ -128,7 +109,7 @@ $dash = '<span class="dh-muted">–</span>';
                             <td class="num"><?php echo $yr['completed'] > 0 ? $n($yr['completed']) : $dash; ?></td>
                             <td class="num"><?php echo $hasCurrent ? $n($yr['female']) : $dash; ?></td>
                             <td class="num"><?php echo $hasCurrent ? $n($yr['male']) : $dash; ?></td>
-                            <td><div class="dh-bar" title="<?php echo (int) $pct; ?>% of the largest year"><span style="width: <?php echo (int) $pct; ?>%"></span></div></td>
+                            <td class="num"><?php echo $h($pct); ?>%</td>
                         </tr>
                         <?php if ($hasData): ?>
                         <tr>
