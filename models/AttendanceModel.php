@@ -11,26 +11,32 @@ class AttendanceModel extends Model {
     }
     
     /**
-     * Get students for attendance by filters (Following enrollment).
-     * Default: Active students only. Set $filters['all_student_statuses'] => true for register export (any student_status).
+     * Students for a class attendance sheet.
+     * Only Active students whose enrolment for this course and year is Following.
+     * A group, when chosen, must be an active group of that same course and year,
+     * and the student must still be an active member of it.
      */
     public function getStudentsForAttendance($filters = []) {
-        $sql = "SELECT DISTINCT s.student_id, s.student_fullname, s.student_ininame, s.student_nic,
+        $sql = "SELECT DISTINCT s.student_id,
+                TRIM(s.student_fullname) AS student_fullname,
+                TRIM(s.student_ininame) AS student_ininame,
+                TRIM(s.student_nic) AS student_nic,
+                TRIM(s.student_phone) AS student_phone,
                 COALESCE(NULLIF(TRIM(s.student_fullname), ''), NULLIF(TRIM(s.student_ininame), ''), s.student_id) AS export_name,
-                se.course_id, c.course_name, d.department_name
+                se.course_id, se.course_mode, TRIM(c.course_name) AS course_name, d.department_name
                 FROM `student` s
                 INNER JOIN `student_enroll` se ON s.student_id = se.student_id
                 INNER JOIN `course` c ON se.course_id = c.course_id
                 INNER JOIN `department` d ON c.department_id = d.department_id";
         
         if (!empty($filters['group_id'])) {
-            $sql .= " INNER JOIN `group_students` gs ON s.student_id = gs.student_id";
+            $sql .= " INNER JOIN `group_students` gs ON s.student_id = gs.student_id AND gs.status = 'active'
+                      INNER JOIN `groups` g ON g.id = gs.group_id AND g.status = 'active'
+                          AND g.course_id = se.course_id AND g.academic_year = se.academic_year";
         }
         
-        $sql .= " WHERE se.student_enroll_status = 'Following'";
-        if (empty($filters['all_student_statuses'])) {
-            $sql .= " AND s.student_status = 'Active'";
-        }
+        $sql .= " WHERE se.student_enroll_status = 'Following'
+                  AND s.student_status = 'Active'";
         
         $params = [];
         $types = '';
@@ -54,7 +60,7 @@ class AttendanceModel extends Model {
         }
         
         if (!empty($filters['group_id'])) {
-            $sql .= " AND gs.group_id = ?";
+            $sql .= " AND g.id = ?";
             $params[] = (int) $filters['group_id'];
             $types .= 'i';
         }
@@ -121,6 +127,48 @@ class AttendanceModel extends Model {
         }
 
         return $row;
+    }
+
+    /**
+     * Saved class-attendance marks for many students in one date range.
+     * @return array<string, array<string, mixed>> [student_id => [Y-m-d => status]]
+     */
+    public function getAttendanceForStudents(array $studentIds, $startDate, $endDate): array {
+        $studentIds = array_values(array_unique(array_filter(array_map('strval', $studentIds), 'strlen')));
+        $map = [];
+        if (empty($studentIds)) {
+            return $map;
+        }
+
+        $conn = $this->db->getConnection();
+        foreach (array_chunk($studentIds, 200) as $chunk) {
+            $placeholders = implode(',', array_fill(0, count($chunk), '?'));
+            $sql = "SELECT `student_id`, `date`, `attendance_status`
+                    FROM `{$this->table}`
+                    WHERE `student_id` IN ({$placeholders}) AND `date` >= ? AND `date` <= ?
+                    ORDER BY `date` ASC";
+            $stmt = $conn->prepare($sql);
+            if (!$stmt) {
+                error_log('AttendanceModel::getAttendanceForStudents prepare failed: ' . $conn->error);
+                continue;
+            }
+            $params = array_merge($chunk, [$startDate, $endDate]);
+            $stmt->bind_param(str_repeat('s', count($params)), ...$params);
+            if (!$stmt->execute()) {
+                error_log('AttendanceModel::getAttendanceForStudents execute failed: ' . $stmt->error);
+                $stmt->close();
+                continue;
+            }
+            $result = $stmt->get_result();
+            if ($result) {
+                while ($row = $result->fetch_assoc()) {
+                    $map[(string) $row['student_id']][(string) $row['date']] = $row['attendance_status'];
+                }
+            }
+            $stmt->close();
+        }
+
+        return $map;
     }
     
     /**

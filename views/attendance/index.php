@@ -132,11 +132,40 @@
                     
                     <?php if (!empty($students)): ?>
                         <hr class="my-4">
+                        <?php
+                        $sheetCourse = trim((string) ($students[0]['course_name'] ?? $selectedCourse ?? ''));
+                        $sheetDept = trim((string) ($students[0]['department_name'] ?? ''));
+                        $sheetMonthLabel = $selectedMonth ?? '';
+                        $sheetMonthTs = strtotime(($selectedMonth ?? '') . '-01');
+                        if ($sheetMonthTs) {
+                            $sheetMonthLabel = date('F Y', $sheetMonthTs);
+                        }
+                        $sheetGroupLabel = 'All groups';
+                        if (!empty($selectedGroup) && !empty($groups)) {
+                            foreach ($groups as $groupItem) {
+                                if ((string) ($groupItem['id'] ?? '') === (string) $selectedGroup) {
+                                    $sheetGroupLabel = (string) ($groupItem['name'] ?? $selectedGroup);
+                                    break;
+                                }
+                            }
+                        }
+                        ?>
+                        <div class="alert alert-light border mb-3">
+                            <strong><?php echo count($students); ?> active students</strong>
+                            following <?php echo htmlspecialchars($sheetCourse); ?>
+                            <?php if ($sheetDept !== ''): ?>
+                                · <?php echo htmlspecialchars($sheetDept); ?>
+                            <?php endif; ?>
+                            · <?php echo htmlspecialchars((string) ($selectedAcademicYear ?? '')); ?>
+                            · <?php echo htmlspecialchars($sheetMonthLabel); ?>
+                            · <?php echo htmlspecialchars($sheetGroupLabel); ?>.
+                            Inactive, dropout, long absent, completed, and internship students are not listed.
+                        </div>
                         
                         <div class="d-flex justify-content-between align-items-center mb-3">
                             <h6 class="fw-bold mb-0">
                                 <i class="fas fa-users me-2"></i>
-                                Students List (<?php echo count($students); ?> students)
+                                Students (<?php echo count($students); ?>)
                             </h6>
                             <?php if (!isset($isMonthLocked) || !$isMonthLocked || (isset($isAdmin) && $isAdmin)): ?>
                             <div class="d-flex flex-wrap gap-2">
@@ -159,10 +188,15 @@
                             
                             <style>
                                 .attendance-fixed-layout .name-col { 
-                                    width: 130px; min-width: 130px; padding: 0.25rem 0.35rem; font-size: 0.78rem;
+                                    width: 240px; min-width: 240px; max-width: 240px;
+                                    padding: 0.35rem 0.5rem; font-size: 0.78rem;
                                     position: sticky !important; left: 0 !important; z-index: 5;
                                     box-shadow: 2px 0 4px rgba(0,0,0,0.08);
+                                    white-space: normal; vertical-align: top;
                                 }
+                                .attendance-fixed-layout .att-sid { font-size: 0.72rem; font-weight: 700; }
+                                .attendance-fixed-layout .att-name { font-size: 0.78rem; line-height: 1.25; }
+                                .attendance-fixed-layout .att-meta { font-size: 0.68rem; color: #6c757d; line-height: 1.3; }
                                 .attendance-fixed-layout .attendance-header-wrap .name-col { 
                                     background: #f8f9fa !important; z-index: 6;
                                 }
@@ -187,8 +221,8 @@
                                         <thead class="table-light">
                                             <tr>
                                                 <th class="fw-bold name-col">
-                                                    <div>Student ID / Name</div>
-                                                    <div style="height: 45px;"></div>
+                                                    <div>Student</div>
+                                                    <div class="small text-muted fw-normal">ID, name, NIC, study mode</div>
                                                 </th>
                                                 <?php foreach ($calendarDays as $day): ?>
                                                 <th class="text-center fw-bold date-header" data-date="<?php echo $day['date']; ?>">
@@ -220,9 +254,22 @@
                                         <tbody>
                                         <?php foreach ($students as $student): ?>
                                             <tr>
-                                                <td class="fw-semibold name-col">
-                                                    <div style="font-size: 0.75rem;"><?php echo htmlspecialchars($student['student_id']); ?></div>
-                                                    <div class="small text-muted" style="font-size: 0.7rem; line-height: 1.2;"><?php echo htmlspecialchars($student['student_fullname']); ?></div>
+                                                <td class="name-col">
+                                                    <div class="att-sid"><?php echo htmlspecialchars($student['student_id']); ?></div>
+                                                    <div class="att-name"><?php echo htmlspecialchars($student['student_fullname'] ?: ($student['student_ininame'] ?? '')); ?></div>
+                                                    <div class="att-meta">
+                                                        <?php
+                                                        $nic = trim((string) ($student['student_nic'] ?? ''));
+                                                        $mode = trim((string) ($student['course_mode'] ?? ''));
+                                                        $phone = trim((string) ($student['student_phone'] ?? ''));
+                                                        $meta = array_filter([
+                                                            $nic !== '' ? $nic : 'No NIC',
+                                                            $mode !== '' ? ($mode === 'Part' ? 'Part time' : 'Full time') : '',
+                                                            $phone,
+                                                        ]);
+                                                        echo htmlspecialchars(implode(' · ', $meta));
+                                                        ?>
+                                                    </div>
                                                 </td>
                                                 <?php 
                                                 $sid = (string) ($student['student_id'] ?? '');

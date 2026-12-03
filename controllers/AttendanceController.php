@@ -103,19 +103,14 @@ class AttendanceController extends Controller {
             
             $students = $attendanceModel->getStudentsForAttendance($filters);
             
-            // Get date range for the month
+            // Saved marks for this month, one query for the whole class.
             $startDate = $month . '-01';
             $endDate = date('Y-m-t', strtotime($startDate));
-            
-            // Get existing attendance records
-            foreach ($students as &$student) {
-                $studentAttendance = $attendanceModel->getAttendanceByStudentAndDateRange(
-                    $student['student_id'], 
-                    $startDate, 
-                    $endDate
-                );
-                $attendanceData[$student['student_id']] = $studentAttendance;
-            }
+            $attendanceData = $attendanceModel->getAttendanceForStudents(
+                array_column($students, 'student_id'),
+                $startDate,
+                $endDate
+            );
         }
         
         // Generate calendar days for the month (excluding weekends)
@@ -1310,7 +1305,6 @@ class AttendanceController extends Controller {
             'department_id' => $departmentId,
             'course_id' => $courseId,
             'academic_year' => $academicYear,
-            'all_student_statuses' => true,
         ];
         if ($group !== '') {
             $filters['group_id'] = $group;

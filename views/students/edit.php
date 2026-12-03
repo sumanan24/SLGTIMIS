@@ -70,6 +70,15 @@
         .student-edit-page .nav-tabs .nav-link {
             white-space: nowrap;
         }
+        .student-edit-page .field-note {
+            font-weight: 500;
+            color: #6c757d;
+            font-size: 0.75rem;
+        }
+        .student-edit-page .edit-section-title {
+            font-size: 0.95rem;
+            margin-bottom: 0.85rem;
+        }
 
         @media (max-width: 768px) {
             .student-edit-page {
@@ -464,6 +473,11 @@
                                     </div>
                                 </div>
                                 
+                                <div class="alert alert-light border py-2 px-3 mb-3">
+                                    Only <strong>full name</strong>, <strong>email</strong>, and <strong>NIC</strong> are required.
+                                    Leave every other field blank if you do not have it.
+                                </div>
+                                <h6 class="fw-bold edit-section-title">Identity</h6>
                                 <div class="row">
                                     <div class="col-12 col-md-6 mb-3">
                                         <label for="student_id" class="form-label fw-semibold">Student ID</label>
@@ -516,9 +530,9 @@
                                         <label for="student_email" class="form-label fw-semibold">
                                             Email <span class="text-danger">*</span>
                                         </label>
-                                        <input type="email" class="form-control" id="student_email" name="student_email" 
-                                               value="<?php echo htmlspecialchars($student['student_email']); ?>" 
-                                               maxlength="254" required>
+                                        <input type="text" class="form-control" id="student_email" name="student_email"
+                                               value="<?php echo htmlspecialchars($student['student_email']); ?>"
+                                               maxlength="254" required inputmode="email" autocomplete="email">
                                     </div>
                                     
                                     <div class="col-12 col-md-6 mb-3">
@@ -540,9 +554,9 @@
                                     
                                     <div class="col-12 col-md-4 mb-3">
                                         <label for="student_phone" class="form-label fw-semibold">Phone</label>
-                                        <input type="tel" class="form-control" id="student_phone" name="student_phone" 
+                                        <input type="text" class="form-control" id="student_phone" name="student_phone"
                                                value="<?php echo htmlspecialchars($student['student_phone'] ?? ''); ?>"
-                                               pattern="[0-9]{9,10}">
+                                               maxlength="10" inputmode="numeric" placeholder="Optional">
                                     </div>
                                     
                                     <div class="col-12 col-md-4 mb-3">
@@ -556,6 +570,7 @@
                                     </div>
                                 </div>
                                         
+                                <h6 class="fw-bold edit-section-title">Address <span class="field-note">optional</span></h6>
                                 <div class="mb-3">
                                     <label for="student_address" class="form-label fw-semibold">Address</label>
                                     <textarea class="form-control" id="student_address" name="student_address" rows="2" maxlength="255"><?php echo htmlspecialchars($student['student_address'] ?? ''); ?></textarea>
@@ -564,13 +579,14 @@
                                 <div class="row">
                                     <div class="col-12 col-md-3 mb-3">
                                         <label for="student_zip" class="form-label fw-semibold">ZIP Code</label>
-                                        <input type="number" class="form-control" id="student_zip" name="student_zip" 
-                                               value="<?php echo htmlspecialchars($student['student_zip'] ?? ''); ?>">
+                                        <input type="text" class="form-control" id="student_zip" name="student_zip"
+                                               value="<?php echo htmlspecialchars($student['student_zip'] ?? ''); ?>"
+                                               maxlength="10" inputmode="numeric" placeholder="Optional">
                                     </div>
                                     
                                     <div class="col-12 col-md-3 mb-3">
-                                        <label for="student_provice" class="form-label fw-semibold">Province <span class="text-danger">*</span></label>
-                                        <select class="form-select" id="student_provice" name="student_provice" required>
+                                        <label for="student_provice" class="form-label fw-semibold">Province <span class="field-note">optional</span></label>
+                                        <select class="form-select" id="student_provice" name="student_provice">
                                             <option value="">Select Province</option>
                                             <option value="Western Province" <?php echo ($student['student_provice'] ?? '') === 'Western Province' ? 'selected' : ''; ?>>Western Province</option>
                                             <option value="Central Province" <?php echo ($student['student_provice'] ?? '') === 'Central Province' ? 'selected' : ''; ?>>Central Province</option>
@@ -585,8 +601,8 @@
                                     </div>
                                     
                                     <div class="col-12 col-md-3 mb-3">
-                                        <label for="student_district" class="form-label fw-semibold">District <span class="text-danger">*</span></label>
-                                        <select class="form-select" id="student_district" name="student_district" required>
+                                        <label for="student_district" class="form-label fw-semibold">District <span class="field-note">optional</span></label>
+                                        <select class="form-select" id="student_district" name="student_district">
                                             <option value="">Select District</option>
                                         </select>
                                     </div>
@@ -599,6 +615,7 @@
                                     </div>
                                 </div>
                                 
+                                <h6 class="fw-bold edit-section-title">Other details <span class="field-note">optional</span></h6>
                                 <div class="row">
                                     <div class="col-12 col-md-4 mb-3">
                                         <label for="student_blood" class="form-label fw-semibold">Blood Group</label>
@@ -646,7 +663,7 @@
                                         </div>
                                         
                                         <hr class="my-4">
-                                        <h6 class="fw-bold mb-3">Emergency Contact</h6>
+                                        <h6 class="fw-bold edit-section-title">Emergency contact <span class="field-note">optional</span></h6>
                                         
                                         <div class="row">
                                             <div class="col-md-6 mb-3">
@@ -672,9 +689,9 @@
                                             
                                             <div class="col-md-6 mb-3">
                                                 <label for="student_em_phone" class="form-label fw-semibold">Emergency Phone</label>
-                                                <input type="tel" class="form-control" id="student_em_phone" name="student_em_phone" 
+                                                <input type="text" class="form-control" id="student_em_phone" name="student_em_phone"
                                                        value="<?php echo htmlspecialchars($student['student_em_phone'] ?? ''); ?>"
-                                                       pattern="[0-9]{9,10}">
+                                                       maxlength="10" inputmode="numeric" placeholder="Optional">
                                             </div>
                                         </div>
                                 

@@ -1789,6 +1789,44 @@ class StudentController extends Controller {
                     'student_whatsapp' => trim($this->post('student_whatsapp', '')),
                     'student_religion' => trim($this->post('student_religion', ''))
                 ];
+                $optionalPersonal = [
+                    'student_title', 'student_ininame', 'student_gender', 'student_civil',
+                    'student_dob', 'student_phone', 'student_address', 'student_zip',
+                    'student_district', 'student_divisions', 'student_provice', 'student_blood',
+                    'student_em_name', 'student_em_address', 'student_em_phone', 'student_em_relation',
+                    'student_nationality', 'student_whatsapp', 'student_religion',
+                ];
+                foreach ($optionalPersonal as $field) {
+                    if (array_key_exists($field, $data) && trim((string) $data[$field]) === '') {
+                        $data[$field] = null;
+                    }
+                }
+                foreach (['student_phone', 'student_em_phone'] as $phoneField) {
+                    if ($data[$phoneField] === null) {
+                        continue;
+                    }
+                    $digits = preg_replace('/\D+/', '', (string) $data[$phoneField]);
+                    if ($digits === '') {
+                        $data[$phoneField] = null;
+                    } elseif (!preg_match('/^\d{9,10}$/', $digits)) {
+                        $_SESSION['error'] = 'Phone numbers must be 9 or 10 digits, or left blank.';
+                        $_SESSION['active_tab'] = 'personal';
+                    } else {
+                        $data[$phoneField] = $digits;
+                    }
+                }
+                if ($data['student_zip'] !== null) {
+                    $zipDigits = preg_replace('/\D+/', '', (string) $data['student_zip']);
+                    if ($zipDigits === '') {
+                        $data['student_zip'] = null;
+                    } elseif (strlen($zipDigits) > 9) {
+                        $_SESSION['error'] = 'ZIP code must be digits only, or left blank.';
+                        $_SESSION['active_tab'] = 'personal';
+                    } else {
+                        $data['student_zip'] = $zipDigits;
+                    }
+                }
+                $data['student_nic'] = $this->normalizeSriLankaNic($data['student_nic']);
                 $validationRequired = true;
                 $successMessage = 'Personal information updated successfully.';
                 
@@ -2117,8 +2155,15 @@ class StudentController extends Controller {
             }
             // Validation for personal information
             elseif ($validationRequired) {
-                if (empty($data['student_fullname']) || empty($data['student_email']) || empty($data['student_nic'])) {
-                    $_SESSION['error'] = 'Full Name, Email, and NIC are required.';
+                $emailValue = trim((string) ($data['student_email'] ?? ''));
+                if (empty($data['student_fullname']) || $emailValue === '' || empty($data['student_nic'])) {
+                    $_SESSION['error'] = 'Full Name, Email, and NIC are required. Other fields can be left blank.';
+                } elseif (!$this->isValidSriLankaNic($data['student_nic'])) {
+                    $_SESSION['error'] = 'Enter a valid NIC number, or keep the current one.';
+                } elseif (!preg_match('/^[^@\s]+@[^@\s]+\.[^@\s]+$/', $emailValue)) {
+                    $_SESSION['error'] = 'Enter an email address. Other fields can be left blank.';
+                } elseif (!empty($_SESSION['error'])) {
+                    // Phone or ZIP was not blank and was not a valid value.
                 } else {
                     // Update student
                     // Get old values before update
