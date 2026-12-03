@@ -1305,6 +1305,54 @@ class StudentModel extends Model {
     }
     
     /**
+     * Active students for a payment student dropdown (id, name, NIC).
+     * The current payment student is included even when no longer active.
+     *
+     * @return list<array{student_id: string, student_fullname: string, student_nic: string, student_status: string}>
+     */
+    public function listForPaymentSelect(string $includeStudentId = ''): array {
+        $sql = "SELECT `student_id`, `student_fullname`, `student_nic`, `student_status`
+                FROM `{$this->table}`
+                WHERE `student_status` = 'Active'";
+        $params = [];
+        $types = '';
+        $includeStudentId = trim($includeStudentId);
+        if ($includeStudentId !== '') {
+            $sql .= " OR `student_id` = ?";
+            $params[] = $includeStudentId;
+            $types = 's';
+        }
+        $sql .= " ORDER BY `student_id` ASC";
+
+        $stmt = $this->db->prepare($sql);
+        if (!$stmt) {
+            return [];
+        }
+        if ($types !== '') {
+            $stmt->bind_param($types, ...$params);
+        }
+        if (!$stmt->execute()) {
+            $stmt->close();
+            return [];
+        }
+        $result = $stmt->get_result();
+        $rows = [];
+        if ($result) {
+            while ($row = $result->fetch_assoc()) {
+                $rows[] = [
+                    'student_id' => (string) ($row['student_id'] ?? ''),
+                    'student_fullname' => (string) ($row['student_fullname'] ?? ''),
+                    'student_nic' => (string) ($row['student_nic'] ?? ''),
+                    'student_status' => (string) ($row['student_status'] ?? ''),
+                ];
+            }
+        }
+        $stmt->close();
+
+        return $rows;
+    }
+
+    /**
      * Check if student exists
      */
     public function exists($id) {

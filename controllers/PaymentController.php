@@ -404,8 +404,12 @@ class PaymentController extends Controller {
         }
         
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-            // Student is fixed on edit — keep the original payment student
-            $studentId = trim((string) ($payment['student_id'] ?? ''));
+            $studentId = trim((string) $this->post('student_id', ''));
+            if ($studentId === '' || !$studentModel->exists($studentId)) {
+                $_SESSION['error'] = 'Select a student from the list.';
+                $this->redirect('payments/edit?id=' . urlencode($id));
+                return;
+            }
             $paysDate = trim($this->post('payment_date', ''));
             $paysAmount = trim($this->post('payment_amount', ''));
             $paymentReason = trim($this->post('payment_reason', ''));
@@ -494,12 +498,14 @@ class PaymentController extends Controller {
             }
         } else {
             $paymentReasons = $paymentModel->getPaymentReasons();
+            $students = $studentModel->listForPaymentSelect((string) ($payment['student_id'] ?? ''));
             
             $data = [
                 'title' => 'Edit Payment',
                 'page' => 'payments-edit',
                 'payment' => $payment,
                 'paymentReasons' => $paymentReasons,
+                'students' => $students,
                 'error' => $_SESSION['error'] ?? null
             ];
             unset($_SESSION['error']);

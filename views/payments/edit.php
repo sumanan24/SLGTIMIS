@@ -47,14 +47,39 @@
             <form method="POST" action="<?php echo APP_URL; ?>/payments/edit?id=<?php echo urlencode($payment['pays_id']); ?>" class="payment-form">
                 <div class="row g-3">
                     <div class="col-12 col-md-6 col-lg-4">
-                        <label class="form-label fw-semibold mb-1">Student</label>
-                        <div class="form-control-plaintext border rounded px-3 py-2 bg-light">
-                            <strong><?php echo htmlspecialchars($payment['student_reg_no'] ?? $payment['student_id'] ?? '—'); ?></strong>
-                            <?php if (!empty($payment['student_fullname'])): ?>
-                                <span class="text-muted"> — <?php echo htmlspecialchars($payment['student_fullname']); ?></span>
-                            <?php endif; ?>
-                        </div>
-                        <input type="hidden" name="student_id" value="<?php echo htmlspecialchars($payment['student_id'] ?? ''); ?>">
+                        <label for="student_id" class="form-label fw-semibold mb-1">
+                            Student ID <span class="text-danger">*</span>
+                        </label>
+                        <input type="search" class="form-control mb-2" id="student_id_search"
+                               placeholder="Find by ID, name, or NIC" autocomplete="off">
+                        <select class="form-select" id="student_id" name="student_id" required>
+                            <option value="">Select student</option>
+                            <?php
+                            $currentStudentId = (string) ($payment['student_id'] ?? '');
+                            foreach (($students ?? []) as $student):
+                                $sid = (string) ($student['student_id'] ?? '');
+                                if ($sid === '') {
+                                    continue;
+                                }
+                                $label = $sid;
+                                $name = trim((string) ($student['student_fullname'] ?? ''));
+                                if ($name !== '') {
+                                    $label .= ' — ' . $name;
+                                }
+                                $nic = trim((string) ($student['student_nic'] ?? ''));
+                                if ($nic !== '') {
+                                    $label .= ' (' . $nic . ')';
+                                }
+                                if (strcasecmp((string) ($student['student_status'] ?? ''), 'Active') !== 0) {
+                                    $label .= ' — ' . ($student['student_status'] !== '' ? $student['student_status'] : 'Inactive');
+                                }
+                            ?>
+                                <option value="<?php echo htmlspecialchars($sid); ?>"
+                                        <?php echo $sid === $currentStudentId ? 'selected' : ''; ?>>
+                                    <?php echo htmlspecialchars($label); ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
                     </div>
 
                     <div class="col-12 col-md-6 col-lg-4">
@@ -172,6 +197,30 @@
 document.addEventListener('DOMContentLoaded', function() {
     const paymentTypeSelect = document.getElementById('payment_type');
     const paymentReasonSelect = document.getElementById('payment_reason');
+    const studentSelect = document.getElementById('student_id');
+    const studentSearch = document.getElementById('student_id_search');
+    if (studentSelect && studentSearch) {
+        const studentOptions = Array.from(studentSelect.options).map(function (option) {
+            return { value: option.value, text: option.textContent, selected: option.selected };
+        });
+        studentSearch.addEventListener('input', function () {
+            const query = studentSearch.value.trim().toLowerCase();
+            const current = studentSelect.value;
+            studentSelect.innerHTML = '';
+            studentOptions.forEach(function (option) {
+                if (option.value !== '' && query !== '' && option.text.toLowerCase().indexOf(query) === -1 && option.value !== current) {
+                    return;
+                }
+                const el = document.createElement('option');
+                el.value = option.value;
+                el.textContent = option.text;
+                if (option.value === current) {
+                    el.selected = true;
+                }
+                studentSelect.appendChild(el);
+            });
+        });
+    }
     
     const paymentReasons = <?php echo json_encode($paymentReasons ?? []); ?>;
     const currentPaymentType = '<?php echo htmlspecialchars($payment['payment_type'] ?? ''); ?>';
