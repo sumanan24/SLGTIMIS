@@ -1878,18 +1878,81 @@ class AttendanceController extends Controller {
         }
 
         $employeeNo = trim((string) ($_GET['employee_no'] ?? ''));
+        $endMonth = trim((string) ($_GET['end_month'] ?? ''));
+        if ($endMonth === '' || !preg_match('/^\d{4}-\d{2}$/', $endMonth)) {
+            $monthSpan = (int) ($_GET['month_span'] ?? 1);
+            if (!in_array($monthSpan, [1, 2, 3], true)) {
+                $monthSpan = 1;
+            }
+            $endMonth = $reportMonth;
+            if ($monthSpan > 1) {
+                $endDt = DateTimeImmutable::createFromFormat('!Y-m-d', $reportMonth . '-01', $tz);
+                if ($endDt !== false) {
+                    $endMonth = $endDt->modify('+' . ($monthSpan - 1) . ' months')->format('Y-m');
+                }
+            }
+        }
+        $daySplit = trim((string) ($_GET['day_split'] ?? 'common'));
+        if (!in_array($daySplit, ['common', 'weekdays', 'weekends', 'separate'], true)) {
+            $daySplit = 'common';
+        }
 
         require_once BASE_PATH . '/staff_attendance/includes/month_report_data.php';
-        $state = staff_attendance_month_report_fetch($reportMonth, $employeeNo);
-        $stateAll = staff_attendance_month_report_fetch($reportMonth, '');
+        $stateAll = staff_attendance_month_range_fetch($reportMonth, $endMonth, '');
+        $state = $employeeNo === ''
+            ? $stateAll
+            : staff_attendance_month_range_fetch($reportMonth, $endMonth, $employeeNo);
+        $reportMonth = (string) ($state['start'] ?? $reportMonth);
+        $endMonth = (string) ($state['end'] ?? $endMonth);
+        $employees = $stateAll['employees'];
+        if ($employeeNo !== '') {
+            $listed = false;
+            foreach ($employees as $em) {
+                if ((string) ($em['employee_no'] ?? '') === $employeeNo) {
+                    $listed = true;
+                    break;
+                }
+            }
+            if (!$listed) {
+                $employees[] = ['employee_no' => $employeeNo, 'staff_name' => ''];
+            }
+        }
         $groupedSorted = staff_attendance_month_report_sort_grouped($state['grouped']);
-        $pdfSectionsCurrent = staff_attendance_month_report_sections_from_grouped($state['grouped']);
-        $pdfSectionsAll = staff_attendance_month_report_sections_from_grouped($stateAll['grouped']);
-        $headerMeta = staff_attendance_month_report_header_meta($reportMonth, $employeeNo, $state['employees']);
-        $monthDisplay = $headerMeta['monthDisplay'];
+        $weekdayRows = staff_attendance_month_report_filter_days($groupedSorted, 'weekdays');
+        $weekendRows = staff_attendance_month_report_filter_days($groupedSorted, 'weekends');
+        $displayRows = $groupedSorted;
+        if ($daySplit === 'weekdays') {
+            $displayRows = $weekdayRows;
+        } elseif ($daySplit === 'weekends') {
+            $displayRows = $weekendRows;
+        }
+        $groupedAllSorted = staff_attendance_month_report_sort_grouped($stateAll['grouped']);
+        if ($daySplit === 'separate') {
+            $pdfSectionsCurrent = array_merge(
+                staff_attendance_month_report_sections_from_grouped($weekdayRows, 'Weekdays'),
+                staff_attendance_month_report_sections_from_grouped($weekendRows, 'Weekends')
+            );
+            $pdfSectionsAll = array_merge(
+                staff_attendance_month_report_sections_from_grouped(
+                    staff_attendance_month_report_filter_days($groupedAllSorted, 'weekdays'),
+                    'Weekdays'
+                ),
+                staff_attendance_month_report_sections_from_grouped(
+                    staff_attendance_month_report_filter_days($groupedAllSorted, 'weekends'),
+                    'Weekends'
+                )
+            );
+        } else {
+            $pdfSourceAll = staff_attendance_month_report_filter_days($groupedAllSorted, $daySplit);
+            $pdfSectionsCurrent = staff_attendance_month_report_sections_from_grouped($displayRows);
+            $pdfSectionsAll = staff_attendance_month_report_sections_from_grouped($pdfSourceAll);
+        }
+        $headerMeta = staff_attendance_month_report_header_meta($reportMonth, $employeeNo, $employees);
+        $monthDisplay = (string) ($state['label'] ?? $headerMeta['monthDisplay']);
+        $reportFileKey = $reportMonth === $endMonth ? $reportMonth : $reportMonth . '_to_' . $endMonth;
         $pdfPayloadCurrent = json_encode(
             [
-                'reportMonth' => $reportMonth,
+                'reportMonth' => $reportFileKey,
                 'monthDisplay' => $monthDisplay,
                 'sections' => $pdfSectionsCurrent,
             ],
@@ -1897,12 +1960,17 @@ class AttendanceController extends Controller {
         );
         $pdfPayloadAll = json_encode(
             [
-                'reportMonth' => $reportMonth,
+                'reportMonth' => $reportFileKey,
                 'monthDisplay' => $monthDisplay,
                 'sections' => $pdfSectionsAll,
             ],
             JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE
         );
+
+        if (trim((string) ($_GET['download'] ?? '')) === 'xlsx') {
+            $this->streamStaffMonthReport($daySplit, $groupedSorted, $weekdayRows, $weekendRows, $monthDisplay, $headerMeta['employeeFilterLabel'], $reportFileKey, $employeeNo);
+            return;
+        }
 
         return $this->view('attendance/staff_device_month', [
             'title' => 'Staff Attendance Summary',
@@ -1911,10 +1979,14 @@ class AttendanceController extends Controller {
             'staffDeviceNavLimited' => $staffDeviceNavLimited,
             'urls' => $urls,
             'reportMonth' => $reportMonth,
+            'endMonth' => $endMonth,
             'employeeNo' => $employeeNo,
-            'employees' => $state['employees'],
-            'grouped' => $state['grouped'],
-            'groupedSorted' => $groupedSorted,
+            'daySplit' => $daySplit,
+            'employees' => $employees,
+            'grouped' => $displayRows,
+            'groupedSorted' => $displayRows,
+            'weekdayRows' => $weekdayRows,
+            'weekendRows' => $weekendRows,
             'dbError' => $state['dbError'],
             'monthDisplay' => $monthDisplay,
             'employeeFilterLabel' => $headerMeta['employeeFilterLabel'],
@@ -1922,6 +1994,49 @@ class AttendanceController extends Controller {
             'pdfPayloadAll' => $pdfPayloadAll,
             'hasRowsAll' => $stateAll['grouped'] !== [],
         ]);
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $groupedSorted
+     * @param array<int, array<string, mixed>> $weekdayRows
+     * @param array<int, array<string, mixed>> $weekendRows
+     */
+    private function streamStaffMonthReport(
+        string $daySplit,
+        array $groupedSorted,
+        array $weekdayRows,
+        array $weekendRows,
+        string $monthDisplay,
+        string $staffLabel,
+        string $reportFileKey,
+        string $employeeNo
+    ): void {
+        require_once BASE_PATH . '/helpers/StaffMonthReportXlsx.php';
+        require_once BASE_PATH . '/staff_attendance/includes/month_report_data.php';
+
+        if ($daySplit === 'separate') {
+            $sheets = [
+                ['title' => 'Weekdays', 'rows' => staff_attendance_month_report_export_rows($weekdayRows)],
+                ['title' => 'Weekends', 'rows' => staff_attendance_month_report_export_rows($weekendRows)],
+            ];
+        } elseif ($daySplit === 'weekdays') {
+            $sheets = [
+                ['title' => 'Weekdays', 'rows' => staff_attendance_month_report_export_rows($weekdayRows)],
+            ];
+        } elseif ($daySplit === 'weekends') {
+            $sheets = [
+                ['title' => 'Weekends', 'rows' => staff_attendance_month_report_export_rows($weekendRows)],
+            ];
+        } else {
+            $sheets = [
+                ['title' => 'Weekdays and weekends', 'rows' => staff_attendance_month_report_export_rows($groupedSorted)],
+            ];
+        }
+
+        $safeStaff = $employeeNo !== '' ? preg_replace('/[^A-Za-z0-9_-]+/', '_', $employeeNo) : 'all';
+        $filename = 'staff-attendance-' . $reportFileKey . '-' . $daySplit . '-' . $safeStaff . '.xlsx';
+        StaffMonthReportXlsx::stream($sheets, $monthDisplay, $staffLabel, $filename);
+        exit;
     }
 
     /**
