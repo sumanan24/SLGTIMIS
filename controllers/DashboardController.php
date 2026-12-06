@@ -72,11 +72,13 @@ class DashboardController extends Controller {
 
             $yearWiseStudents = [];
             $studyModeTotals = ['full_time' => 0, 'part_time' => 0];
+            $modeBreakdown = [];
             if (AccessControl::can($uid, 'students', 'view')) {
                 try {
                     $overviewModel = $this->model('DashboardOverviewModel');
                     $studyModeTotals = $overviewModel->getStudyModeTotals();
                     $yearWiseStudents = $overviewModel->getStudentsByAcademicYear();
+                    $modeBreakdown = $overviewModel->getFollowingModeBreakdown();
                 } catch (Throwable $e) {
                     error_log('DashboardController year-wise students: ' . $e->getMessage());
                     $overviewErrors['students'] = 'Unable to load the academic year breakdown.';
@@ -135,6 +137,7 @@ class DashboardController extends Controller {
                 'selectedAcademicYear' => $selectedAcademicYear,
                 'yearWiseStudents' => $yearWiseStudents,
                 'studyModeTotals' => $studyModeTotals,
+                'modeBreakdown' => $modeBreakdown,
                 'canViewStudents' => AccessControl::can($uid, 'students', 'view'),
                 'hostelOverview' => $hostelOverview,
                 'canViewStaff' => $canViewStaff,
@@ -288,6 +291,7 @@ class DashboardController extends Controller {
             'selectedAcademicYear' => '',
             'yearWiseStudents' => [],
             'studyModeTotals' => ['full_time' => 0, 'part_time' => 0],
+            'modeBreakdown' => [],
             'canViewStudents' => false,
             'hostelOverview' => ['hostels' => [], 'totals' => []],
             'canViewStaff' => false,

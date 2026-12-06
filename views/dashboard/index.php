@@ -10,16 +10,6 @@ $h = function ($value) {
 $n = function ($value) {
     return number_format((int) $value);
 };
-$modeLabel = function ($mode) {
-    if ($mode === 'Full') {
-        return 'Full time';
-    }
-    if ($mode === 'Part') {
-        return 'Part time';
-    }
-    return $mode !== '' ? $mode : '—';
-};
-
 $palette = ['#2563eb', '#16a34a', '#f59e0b', '#e11d48', '#7c3aed', '#0d9488', '#ea580c', '#0284c7', '#db2777', '#65a30d'];
 $statusColors = [
     'Following' => '#16a34a',
@@ -48,6 +38,29 @@ $rankRows = function ($map) {
         return $b['count'] <=> $a['count'];
     });
     return $rows;
+};
+$renderModeTable = function (array $rows, $firstCol) use ($h, $n) {
+    if ($rows === []) {
+        echo '<p class="dh-empty">No records.</p>';
+        return;
+    }
+    $full = 0;
+    $part = 0;
+    $total = 0;
+    foreach ($rows as $row) {
+        $full += (int) $row['full_time'];
+        $part += (int) $row['part_time'];
+        $total += (int) $row['total'];
+    }
+    echo '<div class="table-responsive"><table class="dh-table">';
+    echo '<thead><tr><th>' . $h($firstCol) . '</th><th class="num">Full time</th><th class="num">Part time</th><th class="num">Total</th><th class="num">Share</th></tr></thead><tbody>';
+    foreach ($rows as $row) {
+        $share = $total > 0 ? number_format(((int) $row['total']) / $total * 100, 1) . '%' : '0%';
+        echo '<tr><td>' . $h($row['label']) . '</td><td class="num">' . $n($row['full_time']) . '</td><td class="num">' . $n($row['part_time']) . '</td><td class="num">' . $n($row['total']) . '</td><td class="num">' . $h($share) . '</td></tr>';
+    }
+    $footShare = $total > 0 ? '100%' : '0%';
+    echo '</tbody><tfoot><tr><td>Total</td><td class="num">' . $n($full) . '</td><td class="num">' . $n($part) . '</td><td class="num">' . $n($total) . '</td><td class="num">' . $footShare . '</td></tr></tfoot>';
+    echo '</table></div>';
 };
 $renderCountTable = function (array $rows, $firstCol) use ($h, $n) {
     $total = 0;
@@ -442,15 +455,22 @@ $navItems[] = ['sec-analytics', 'fa-table', 'Breakdown'];
             }
             echo '</section>';
         };
-        $renderKpis([
-            ['tone-green', 'fa-book-reader', 'Following', $enrollStatusCounts['Following'] ?? 0, 'Currently studying', ''],
-            ['tone-amber', 'fa-briefcase', 'Internship', $enrollStatusCounts['Internship'] ?? 0, 'On-the-job training', ''],
-            ['tone-teal', 'fa-graduation-cap', 'Completed', $enrollStatusCounts['Completed'] ?? 0, 'Finished · not in the current total', ''],
-        ], 'cols-3');
-        $renderKpis([
-            ['tone-indigo', 'fa-sun', 'Full time', $studyModeTotals['full_time'] ?? 0, 'Following and internship', ''],
-            ['tone-cyan', 'fa-clock', 'Part time', $studyModeTotals['part_time'] ?? 0, 'Following and internship', ''],
-        ], 'cols-2');
+        $statusCardTones = [
+            'Following' => 'tone-green',
+            'Internship' => 'tone-amber',
+            'Completed' => 'tone-teal',
+        ];
+        foreach ($statusCardTones as $statusName => $tone) {
+            $mode = $studyModeTotals[$statusName] ?? ['full_time' => 0, 'part_time' => 0, 'total' => 0];
+            $fullN = (int) ($mode['full_time'] ?? 0);
+            $partN = (int) ($mode['part_time'] ?? 0);
+            $statusTotal = (int) ($mode['total'] ?? (($enrollStatusCounts[$statusName] ?? 0)));
+            $note = 'Of ' . $n($statusTotal) . ' ' . strtolower($statusName);
+            $renderKpis([
+                [$tone, 'fa-sun', $statusName . ' · Full time', $fullN, $note, ''],
+                [$tone, 'fa-clock', $statusName . ' · Part time', $partN, $note, ''],
+            ], 'cols-2');
+        }
         $renderKpis([
             ['tone-blue', 'fa-user-graduate', 'Current students', $totalStudents ?? 0, 'Following + Internship', $canViewStudents ? APP_URL . '/students' : ''],
             ['tone-violet', 'fa-chalkboard-user', 'Staff', $totalStaff ?? 0, 'Registered staff', $canViewStaff ? APP_URL . '/staff' : ''],
@@ -482,35 +502,35 @@ $navItems[] = ['sec-analytics', 'fa-table', 'Breakdown'];
             <span class="dh-sec-icon"><i class="fas fa-table"></i></span>
             <div>
                 <h2>Student breakdown</h2>
-                <p>Students who are Following, across all academic years. Share is that row as a percentage of the table total.</p>
+                <p>Following students, across all academic years. Full time and part time are separate. Total is each student once. Share uses that total.</p>
             </div>
         </div>
 
         <div class="dh-grid-2">
             <div class="dh-card">
-                <div class="dh-card-head"><h3>By gender</h3><span>Largest group first</span></div>
-                <?php $renderCountTable($rankRows($genderStats ?? []), 'Gender'); ?>
+                <div class="dh-card-head"><h3>By gender</h3><span>Full time and part time separate</span></div>
+                <?php $renderModeTable($modeBreakdown['gender'] ?? [], 'Gender'); ?>
             </div>
             <div class="dh-card">
-                <div class="dh-card-head"><h3>By department</h3><span>Largest group first</span></div>
-                <?php $renderCountTable($departmentRows, 'Department'); ?>
+                <div class="dh-card-head"><h3>By department</h3><span>Full time and part time separate</span></div>
+                <?php $renderModeTable($modeBreakdown['department'] ?? [], 'Department'); ?>
             </div>
         </div>
 
         <div class="dh-grid-2">
             <div class="dh-card">
-                <div class="dh-card-head"><h3>By religion</h3><span>Largest group first</span></div>
-                <?php $renderCountTable($rankRows($religionStats ?? []), 'Religion'); ?>
+                <div class="dh-card-head"><h3>By religion</h3><span>Full time and part time separate</span></div>
+                <?php $renderModeTable($modeBreakdown['religion'] ?? [], 'Religion'); ?>
             </div>
             <div class="dh-card">
-                <div class="dh-card-head"><h3>By province</h3><span>Largest group first</span></div>
-                <?php $renderCountTable($rankRows($provinceStats ?? []), 'Province'); ?>
+                <div class="dh-card-head"><h3>By province</h3><span>Full time and part time separate</span></div>
+                <?php $renderModeTable($modeBreakdown['province'] ?? [], 'Province'); ?>
             </div>
         </div>
 
         <div class="dh-card" style="margin-bottom:1rem">
-            <div class="dh-card-head"><h3>Top 10 districts</h3><span>Largest group first</span></div>
-            <?php $renderCountTable($rankRows($districtStats ?? []), 'District'); ?>
+            <div class="dh-card-head"><h3>Top 10 districts</h3><span>Full time and part time separate · largest total first</span></div>
+            <?php $renderModeTable($modeBreakdown['district'] ?? [], 'District'); ?>
         </div>
 
         <div class="dh-card">
@@ -518,33 +538,58 @@ $navItems[] = ['sec-analytics', 'fa-table', 'Breakdown'];
                 <div class="dh-card-head"><h3>Course enrolment by department</h3></div>
                 <p class="dh-empty"><i class="fas fa-book-open"></i>No course enrolment found.</p>
             <?php else: ?>
-                <div class="dh-card-head"><h3>Course enrolment by department</h3><span>Following students · female, male, and total</span></div>
+                <div class="dh-card-head"><h3>Course enrolment by department</h3><span>Following students · full time and part time in separate columns</span></div>
                     <div class="table-responsive">
                         <table class="dh-table">
                             <thead>
                                 <tr>
-                                    <th>Course</th><th>NVQ</th><th>Mode</th>
-                                    <th class="num">Female</th><th class="num">Male</th><th class="num">Total</th>
+                                    <th>Course</th><th>NVQ</th>
+                                    <th class="num">Full time</th><th class="num">Part time</th><th class="num">Total</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 <?php foreach ($courseEnrollmentByDepartment as $dept): ?>
-                                    <?php if (empty($dept['nvq_levels'])) { continue; } ?>
+                                    <?php
+                                    if (empty($dept['nvq_levels'])) { continue; }
+                                    $courseLines = [];
+                                    $deptFull = 0;
+                                    $deptPart = 0;
+                                    foreach ($dept['nvq_levels'] as $nvqLevel => $courses) {
+                                        foreach ($courses as $course) {
+                                            $lineKey = (string) ($course['course_id'] ?? '') . '|' . (string) $nvqLevel . '|' . (string) ($course['course_name'] ?? '');
+                                            if (!isset($courseLines[$lineKey])) {
+                                                $courseLines[$lineKey] = [
+                                                    'name' => (string) ($course['course_name'] ?? ''),
+                                                    'nvq' => (string) $nvqLevel,
+                                                    'full' => 0,
+                                                    'part' => 0,
+                                                ];
+                                            }
+                                            $count = (int) ($course['total_count'] ?? 0);
+                                            if (($course['course_mode'] ?? '') === 'Part') {
+                                                $courseLines[$lineKey]['part'] += $count;
+                                                $deptPart += $count;
+                                            } else {
+                                                $courseLines[$lineKey]['full'] += $count;
+                                                $deptFull += $count;
+                                            }
+                                        }
+                                    }
+                                    ?>
                                     <tr class="dh-dept">
-                                        <td colspan="5"><?php echo $h($dept['department_name'] ?? ''); ?></td>
-                                        <td class="num"><?php echo $n($dept['total_enrollment'] ?? 0); ?></td>
+                                        <td colspan="2"><?php echo $h($dept['department_name'] ?? ''); ?></td>
+                                        <td class="num"><?php echo $n($deptFull); ?></td>
+                                        <td class="num"><?php echo $n($deptPart); ?></td>
+                                        <td class="num"><?php echo $n($deptFull + $deptPart); ?></td>
                                     </tr>
-                                    <?php foreach ($dept['nvq_levels'] as $nvqLevel => $courses): ?>
-                                        <?php foreach ($courses as $course): ?>
-                                            <tr class="dh-course">
-                                                <td><?php echo $h($course['course_name'] ?? ''); ?></td>
-                                                <td><?php echo $h($nvqLevel); ?></td>
-                                                <td><?php echo $h($modeLabel((string) ($course['course_mode'] ?? ''))); ?></td>
-                                                <td class="num"><?php echo $n($course['female_count'] ?? 0); ?></td>
-                                                <td class="num"><?php echo $n($course['male_count'] ?? 0); ?></td>
-                                                <td class="num"><strong><?php echo $n($course['total_count'] ?? 0); ?></strong></td>
-                                            </tr>
-                                        <?php endforeach; ?>
+                                    <?php foreach ($courseLines as $course): ?>
+                                        <tr class="dh-course">
+                                            <td><?php echo $h($course['name']); ?></td>
+                                            <td><?php echo $h($course['nvq']); ?></td>
+                                            <td class="num"><?php echo $n($course['full']); ?></td>
+                                            <td class="num"><?php echo $n($course['part']); ?></td>
+                                            <td class="num"><strong><?php echo $n($course['full'] + $course['part']); ?></strong></td>
+                                        </tr>
                                     <?php endforeach; ?>
                                 <?php endforeach; ?>
                             </tbody>

@@ -35,10 +35,17 @@ class DashboardOverviewModel extends Model {
      */
     private function statusColumns(): string {
         $cur = self::CURRENT_STATUSES;
+        $pair = function (string $status, string $prefix): string {
+            return "COUNT(DISTINCT CASE WHEN se.`student_enroll_status` = '{$status}' AND se.`course_mode` = 'Full' THEN s.`student_id` END) AS {$prefix}_full,
+                COUNT(DISTINCT CASE WHEN se.`student_enroll_status` = '{$status}' AND se.`course_mode` = 'Part' THEN s.`student_id` END) AS {$prefix}_part";
+        };
         return "COUNT(DISTINCT CASE WHEN se.`student_enroll_status` IN {$cur} THEN s.`student_id` END) AS total,
                 COUNT(DISTINCT CASE WHEN se.`student_enroll_status` = 'Following' THEN s.`student_id` END) AS following,
                 COUNT(DISTINCT CASE WHEN se.`student_enroll_status` = 'Internship' THEN s.`student_id` END) AS internship,
                 COUNT(DISTINCT CASE WHEN se.`student_enroll_status` = 'Completed' THEN s.`student_id` END) AS completed,
+                " . $pair('Following', 'following') . ",
+                " . $pair('Internship', 'internship') . ",
+                " . $pair('Completed', 'completed') . ",
                 COUNT(DISTINCT CASE WHEN se.`student_enroll_status` IN {$cur} AND s.`student_gender` = 'Male' THEN s.`student_id` END) AS male,
                 COUNT(DISTINCT CASE WHEN se.`student_enroll_status` IN {$cur} AND s.`student_gender` = 'Female' THEN s.`student_id` END) AS female,
                 COUNT(DISTINCT CASE WHEN se.`student_enroll_status` IN {$cur} AND se.`course_mode` = 'Full' THEN s.`student_id` END) AS full_time,
@@ -46,24 +53,132 @@ class DashboardOverviewModel extends Model {
     }
 
     /**
-     * Current (Following + Internship) students split by study mode, across all academic years.
-     * Counts are distinct students, so a student enrolled in both modes appears in both figures.
+     * Active students split by enrolment status and study mode, across all academic years.
+     * Each figure is a distinct student count. Full time and part time are never added together
+     * into one card: a student in both modes is counted in each mode, and "total" is still one student.
      *
-     * @return array{full_time: int, part_time: int}
+     * @return array<string, mixed>
      */
     public function getStudyModeTotals(): array {
         $cur = self::CURRENT_STATUSES;
         $rows = $this->rows("SELECT
-                COUNT(DISTINCT CASE WHEN se.`course_mode` = 'Full' THEN se.`student_id` END) AS full_time,
-                COUNT(DISTINCT CASE WHEN se.`course_mode` = 'Part' THEN se.`student_id` END) AS part_time
+                COUNT(DISTINCT CASE WHEN se.`student_enroll_status` = 'Following' AND se.`course_mode` = 'Full' THEN se.`student_id` END) AS following_full,
+                COUNT(DISTINCT CASE WHEN se.`student_enroll_status` = 'Following' AND se.`course_mode` = 'Part' THEN se.`student_id` END) AS following_part,
+                COUNT(DISTINCT CASE WHEN se.`student_enroll_status` = 'Following' THEN se.`student_id` END) AS following_total,
+                COUNT(DISTINCT CASE WHEN se.`student_enroll_status` = 'Internship' AND se.`course_mode` = 'Full' THEN se.`student_id` END) AS internship_full,
+                COUNT(DISTINCT CASE WHEN se.`student_enroll_status` = 'Internship' AND se.`course_mode` = 'Part' THEN se.`student_id` END) AS internship_part,
+                COUNT(DISTINCT CASE WHEN se.`student_enroll_status` = 'Internship' THEN se.`student_id` END) AS internship_total,
+                COUNT(DISTINCT CASE WHEN se.`student_enroll_status` = 'Completed' AND se.`course_mode` = 'Full' THEN se.`student_id` END) AS completed_full,
+                COUNT(DISTINCT CASE WHEN se.`student_enroll_status` = 'Completed' AND se.`course_mode` = 'Part' THEN se.`student_id` END) AS completed_part,
+                COUNT(DISTINCT CASE WHEN se.`student_enroll_status` = 'Completed' THEN se.`student_id` END) AS completed_total,
+                COUNT(DISTINCT CASE WHEN se.`student_enroll_status` IN {$cur} AND se.`course_mode` = 'Full' THEN se.`student_id` END) AS full_time,
+                COUNT(DISTINCT CASE WHEN se.`student_enroll_status` IN {$cur} AND se.`course_mode` = 'Part' THEN se.`student_id` END) AS part_time
             FROM `student_enroll` se
             INNER JOIN `student` s ON s.`student_id` = se.`student_id`
             WHERE s.`student_status` = 'Active'
-              AND se.`student_enroll_status` IN {$cur}");
+              AND se.`student_enroll_status` IN ('Following', 'Internship', 'Completed')");
+        $r = $rows[0] ?? [];
+        $status = function (string $prefix) use ($r): array {
+            return [
+                'full_time' => (int) ($r[$prefix . '_full'] ?? 0),
+                'part_time' => (int) ($r[$prefix . '_part'] ?? 0),
+                'total' => (int) ($r[$prefix . '_total'] ?? 0),
+            ];
+        };
         return [
-            'full_time' => (int) ($rows[0]['full_time'] ?? 0),
-            'part_time' => (int) ($rows[0]['part_time'] ?? 0),
+            'full_time' => (int) ($r['full_time'] ?? 0),
+            'part_time' => (int) ($r['part_time'] ?? 0),
+            'Following' => $status('following'),
+            'Internship' => $status('internship'),
+            'Completed' => $status('completed'),
         ];
+    }
+
+    /**
+     * Following students split into full time and part time for the breakdown tables.
+     * Total is distinct students, so it stays correct when one student is in both modes.
+     *
+     * @return array<string, list<array{label: string, full_time: int, part_time: int, total: int}>>
+     */
+    public function getFollowingModeBreakdown(): array {
+        $where = "s.`student_status` = 'Active' AND se.`student_enroll_status` = 'Following'";
+        $counts = "COUNT(DISTINCT CASE WHEN se.`course_mode` = 'Full' THEN s.`student_id` END) AS full_time,
+                   COUNT(DISTINCT CASE WHEN se.`course_mode` = 'Part' THEN s.`student_id` END) AS part_time,
+                   COUNT(DISTINCT s.`student_id`) AS total";
+        $from = "FROM `student` s INNER JOIN `student_enroll` se ON s.`student_id` = se.`student_id`";
+
+        $gender = $this->modeRows("SELECT IFNULL(NULLIF(TRIM(s.`student_gender`), ''), 'Not recorded') AS label, {$counts}
+            {$from} WHERE {$where} GROUP BY label");
+        $department = $this->modeRows("SELECT IFNULL(NULLIF(TRIM(d.`department_name`), ''), 'Not recorded') AS label, {$counts}
+            {$from}
+            INNER JOIN `course` c ON c.`course_id` = se.`course_id`
+            INNER JOIN `department` d ON d.`department_id` = c.`department_id`
+            WHERE {$where} GROUP BY d.`department_id`, label");
+        $province = $this->modeRows("SELECT IFNULL(NULLIF(TRIM(s.`student_provice`), ''), 'Not recorded') AS label, {$counts}
+            {$from} WHERE {$where} AND s.`student_provice` IS NOT NULL AND TRIM(s.`student_provice`) <> ''
+            GROUP BY label");
+        $district = $this->modeRows("SELECT IFNULL(NULLIF(TRIM(s.`student_district`), ''), 'Not recorded') AS label, {$counts}
+            {$from} WHERE {$where} AND s.`student_district` IS NOT NULL AND TRIM(s.`student_district`) <> ''
+            GROUP BY label ORDER BY total DESC LIMIT 10");
+
+        $religionMap = [
+            'buddhism' => 'Buddhism', 'buddhist' => 'Buddhism',
+            'hinduism' => 'Hinduism', 'hindu' => 'Hinduism',
+            'islam' => 'Islam', 'muslim' => 'Islam', 'islamic' => 'Islam',
+            'christianity' => 'Christianity', 'christian' => 'Christianity',
+            'catholic' => 'Christianity', 'protestant' => 'Christianity',
+        ];
+        $religionRows = [];
+        foreach (['Buddhism', 'Hinduism', 'Islam', 'Christianity'] as $name) {
+            $religionRows[$name] = ['label' => $name, 'full_time' => 0, 'part_time' => 0, 'total' => 0];
+        }
+        foreach ($this->rows("SELECT TRIM(s.`student_religion`) AS label, {$counts}
+            {$from} WHERE {$where}
+              AND s.`student_religion` IS NOT NULL AND TRIM(s.`student_religion`) <> ''
+            GROUP BY label") as $row) {
+            $name = $religionMap[strtolower(trim((string) $row['label']))] ?? null;
+            if ($name === null) {
+                continue;
+            }
+            $religionRows[$name]['full_time'] += (int) $row['full_time'];
+            $religionRows[$name]['part_time'] += (int) $row['part_time'];
+            $religionRows[$name]['total'] += (int) $row['total'];
+        }
+
+        $sort = function (array $rows): array {
+            usort($rows, function ($a, $b) {
+                if ($a['total'] === $b['total']) {
+                    return strcmp($a['label'], $b['label']);
+                }
+                return $b['total'] <=> $a['total'];
+            });
+            return $rows;
+        };
+
+        return [
+            'gender' => $sort($gender),
+            'department' => $sort($department),
+            'religion' => array_values($religionRows),
+            'province' => $sort($province),
+            'district' => $district,
+        ];
+    }
+
+    /**
+     * @return list<array{label: string, full_time: int, part_time: int, total: int}>
+     */
+    private function modeRows(string $sql): array {
+        $out = [];
+        foreach ($this->rows($sql) as $row) {
+            $label = trim((string) ($row['label'] ?? ''));
+            $out[] = [
+                'label' => $label !== '' ? $label : 'Not recorded',
+                'full_time' => (int) ($row['full_time'] ?? 0),
+                'part_time' => (int) ($row['part_time'] ?? 0),
+                'total' => (int) ($row['total'] ?? 0),
+            ];
+        }
+        return $out;
     }
 
     /**
@@ -76,6 +191,12 @@ class DashboardOverviewModel extends Model {
             'following' => (int) $r['following'],
             'internship' => (int) $r['internship'],
             'completed' => (int) $r['completed'],
+            'following_full' => (int) ($r['following_full'] ?? 0),
+            'following_part' => (int) ($r['following_part'] ?? 0),
+            'internship_full' => (int) ($r['internship_full'] ?? 0),
+            'internship_part' => (int) ($r['internship_part'] ?? 0),
+            'completed_full' => (int) ($r['completed_full'] ?? 0),
+            'completed_part' => (int) ($r['completed_part'] ?? 0),
             'male' => (int) $r['male'],
             'female' => (int) $r['female'],
             'full_time' => (int) $r['full_time'],
@@ -175,6 +296,9 @@ class DashboardOverviewModel extends Model {
         return [
             'academic_year' => $year,
             'total' => 0, 'following' => 0, 'internship' => 0, 'completed' => 0,
+            'following_full' => 0, 'following_part' => 0,
+            'internship_full' => 0, 'internship_part' => 0,
+            'completed_full' => 0, 'completed_part' => 0,
             'male' => 0, 'female' => 0, 'full_time' => 0, 'part_time' => 0,
             'departments' => [],
         ];
