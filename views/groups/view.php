@@ -220,22 +220,30 @@ $meta = [
                 <i class="fas fa-arrow-left me-1"></i>Back
             </a>
             <?php if ($studentCount > 0):
-                $internshipCount = 0;
+                $enrollCounts = ['Following' => 0, 'Internship' => 0, 'Completed' => 0];
                 foreach ($students as $row) {
-                    if (($row['student_enroll_status'] ?? '') === 'Internship') {
-                        $internshipCount++;
+                    $enrollNow = (string) ($row['student_enroll_status'] ?? '');
+                    if (isset($enrollCounts[$enrollNow])) {
+                        $enrollCounts[$enrollNow]++;
                     }
                 }
-                $allInternship = $internshipCount === $studentCount;
+                $enrollButtons = [
+                    'Following' => 'btn-outline-success',
+                    'Internship' => 'btn-outline-warning',
+                    'Completed' => 'btn-outline-primary',
+                ];
+                foreach ($enrollButtons as $enrollStatus => $enrollClass):
+                    $alreadyStatus = $enrollCounts[$enrollStatus] === $studentCount;
             ?>
-            <form method="post" action="<?php echo $e($app . '/groups/enrollment-status'); ?>" class="d-inline" onsubmit="return confirm(<?php echo $e(json_encode($allInternship ? 'Set every student in this group back to Following?' : 'Set every student in this group to Internship?')); ?>);">
+            <form method="post" action="<?php echo $e($app . '/groups/enrollment-status'); ?>" class="d-inline" onsubmit="return confirm(<?php echo $e(json_encode('Set every student in this group to ' . $enrollStatus . '?')); ?>);">
                 <input type="hidden" name="id" value="<?php echo (int) ($group['id'] ?? 0); ?>">
-                <input type="hidden" name="status" value="<?php echo $allInternship ? 'Following' : 'Internship'; ?>">
+                <input type="hidden" name="status" value="<?php echo $e($enrollStatus); ?>">
                 <input type="hidden" name="return" value="show">
-                <button type="submit" class="btn <?php echo $allInternship ? 'btn-outline-secondary' : 'btn-warning'; ?>">
-                    <i class="fas fa-briefcase me-1"></i><?php echo $allInternship ? 'Set to Following' : 'Set group to Internship'; ?>
+                <button type="submit" class="btn <?php echo $alreadyStatus ? 'btn-secondary' : $enrollClass; ?>" <?php echo $alreadyStatus ? 'disabled' : ''; ?>>
+                    <?php echo $e($enrollStatus); ?>
                 </button>
             </form>
+                <?php endforeach; ?>
             <?php endif; ?>
             <a href="<?php echo $e($app . '/groups/timetable?id=' . urlencode((string) ($group['id'] ?? ''))); ?>" class="btn btn-outline-primary">
                 <i class="fas fa-calendar-alt me-1"></i>Timetable

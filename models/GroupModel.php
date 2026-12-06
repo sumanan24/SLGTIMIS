@@ -239,8 +239,18 @@ class GroupModel extends Model {
                 (SELECT COUNT(*) FROM `group_students` gsi
                     INNER JOIN `student_enroll` sei ON sei.student_id = gsi.student_id
                         AND sei.course_id = g.course_id AND sei.academic_year = g.academic_year
+                        AND sei.student_enroll_status = 'Following'
+                    WHERE gsi.group_id = g.id AND gsi.status = 'active') AS following_count,
+                (SELECT COUNT(*) FROM `group_students` gsi
+                    INNER JOIN `student_enroll` sei ON sei.student_id = gsi.student_id
+                        AND sei.course_id = g.course_id AND sei.academic_year = g.academic_year
                         AND sei.student_enroll_status = 'Internship'
-                    WHERE gsi.group_id = g.id AND gsi.status = 'active') AS internship_count
+                    WHERE gsi.group_id = g.id AND gsi.status = 'active') AS internship_count,
+                (SELECT COUNT(*) FROM `group_students` gsc
+                    INNER JOIN `student_enroll` sec ON sec.student_id = gsc.student_id
+                        AND sec.course_id = g.course_id AND sec.academic_year = g.academic_year
+                        AND sec.student_enroll_status = 'Completed'
+                    WHERE gsc.group_id = g.id AND gsc.status = 'active') AS completed_count
                 FROM `{$this->table}` g
                 LEFT JOIN `course` c ON g.course_id = c.course_id
                 LEFT JOIN `department` d ON c.department_id = d.department_id
@@ -469,7 +479,7 @@ class GroupModel extends Model {
      * Update student status in group
      */
     public function setGroupEnrollmentStatus($groupId, $status) {
-        $status = $status === 'Internship' ? 'Internship' : 'Following';
+        $status = in_array($status, ['Following', 'Internship', 'Completed'], true) ? $status : 'Following';
         $groupId = (int) $groupId;
         $group = $this->getByIdWithDetails($groupId);
         if (!$group || empty($group['course_id']) || empty($group['academic_year'])) {
@@ -481,7 +491,9 @@ class GroupModel extends Model {
                 INNER JOIN `group_students` gs ON gs.student_id = se.student_id
                     AND gs.group_id = ? AND gs.status = 'active'
                 SET se.student_enroll_status = ?
-                WHERE se.course_id = ? AND se.academic_year = ? AND se.student_enroll_status <> ?";
+                WHERE se.course_id = ? AND se.academic_year = ?
+                  AND se.student_enroll_status IN ('Following', 'Internship', 'Completed')
+                  AND se.student_enroll_status <> ?";
         $stmt = $this->db->prepare($sql);
         $courseId = (string) $group['course_id'];
         $year = (string) $group['academic_year'];

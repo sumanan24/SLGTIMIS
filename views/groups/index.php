@@ -130,13 +130,18 @@
                                     <td>
                                         <?php
                                         $memberCount = (int) ($group['student_count'] ?? 0);
+                                        $followingCount = (int) ($group['following_count'] ?? 0);
                                         $internshipCount = (int) ($group['internship_count'] ?? 0);
-                                        $allInternship = $memberCount > 0 && $internshipCount === $memberCount;
+                                        $completedCount = (int) ($group['completed_count'] ?? 0);
                                         ?>
-                                        <?php if ($allInternship): ?>
+                                        <?php if ($memberCount > 0 && $completedCount === $memberCount): ?>
+                                            <span class="badge bg-primary rounded-pill px-3">Completed</span>
+                                        <?php elseif ($memberCount > 0 && $internshipCount === $memberCount): ?>
                                             <span class="badge bg-warning text-dark rounded-pill px-3">Internship</span>
-                                        <?php elseif ($internshipCount > 0): ?>
-                                            <span class="badge bg-warning text-dark rounded-pill px-3">Internship <?php echo $internshipCount; ?>/<?php echo $memberCount; ?></span>
+                                        <?php elseif ($memberCount > 0 && $followingCount === $memberCount): ?>
+                                            <span class="badge bg-success rounded-pill px-3">Following</span>
+                                        <?php elseif ($internshipCount > 0 || $completedCount > 0): ?>
+                                            <span class="badge bg-secondary rounded-pill px-3"><?php echo $followingCount; ?> / <?php echo $internshipCount; ?> / <?php echo $completedCount; ?></span>
                                         <?php else: ?>
                                             <span class="badge bg-<?php echo ($group['status'] === 'active') ? 'success' : 'secondary'; ?> rounded-pill px-3">
                                                 <?php echo htmlspecialchars(ucfirst($group['status'] ?? 'active')); ?>
@@ -146,13 +151,28 @@
                                     <td class="text-end">
                                         <div class="btn-group" role="group">
                                             <?php if ($memberCount > 0): ?>
-                                            <form method="post" action="<?php echo APP_URL; ?>/groups/enrollment-status" class="d-inline" onsubmit="return confirm(<?php echo htmlspecialchars(json_encode($allInternship ? 'Set every student in ' . $group['name'] . ' back to Following?' : 'Set every student in ' . $group['name'] . ' to Internship?'), ENT_QUOTES, 'UTF-8'); ?>);">
+                                                <?php
+                                                $statusButtons = [
+                                                    'Following' => ['btn-outline-success', $followingCount === $memberCount],
+                                                    'Internship' => ['btn-outline-warning', $internshipCount === $memberCount],
+                                                    'Completed' => ['btn-outline-primary', $completedCount === $memberCount],
+                                                ];
+                                                foreach ($statusButtons as $enrollStatus => $buttonMeta):
+                                                    $already = $buttonMeta[1];
+                                                ?>
+                                            <form method="post" action="<?php echo APP_URL; ?>/groups/enrollment-status" class="d-inline" onsubmit="return confirm(<?php echo htmlspecialchars(json_encode('Set every student in ' . $group['name'] . ' to ' . $enrollStatus . '?'), ENT_QUOTES, 'UTF-8'); ?>);">
                                                 <input type="hidden" name="id" value="<?php echo (int) $group['id']; ?>">
-                                                <input type="hidden" name="status" value="<?php echo $allInternship ? 'Following' : 'Internship'; ?>">
-                                                <button type="submit" class="btn btn-outline-warning btn-sm" title="<?php echo $allInternship ? 'Set the group back to Following' : 'Set the group to Internship'; ?>">
-                                                    <?php echo $allInternship ? 'Following' : 'Internship'; ?>
+                                                <input type="hidden" name="status" value="<?php echo htmlspecialchars($enrollStatus); ?>">
+                                                <input type="hidden" name="filter_department_id" value="<?php echo htmlspecialchars($selectedDepartment); ?>">
+                                                <input type="hidden" name="filter_course_id" value="<?php echo htmlspecialchars($selectedCourse); ?>">
+                                                <input type="hidden" name="filter_academic_year" value="<?php echo htmlspecialchars($selectedYear); ?>">
+                                                <input type="hidden" name="filter_group_status" value="<?php echo htmlspecialchars($selectedStatus); ?>">
+                                                <input type="hidden" name="filter_q" value="<?php echo htmlspecialchars($search); ?>">
+                                                <button type="submit" class="btn <?php echo $already ? 'btn-secondary' : $buttonMeta[0]; ?> btn-sm" <?php echo $already ? 'disabled' : ''; ?> title="Set enrolment to <?php echo htmlspecialchars($enrollStatus); ?>">
+                                                    <?php echo htmlspecialchars($enrollStatus); ?>
                                                 </button>
                                             </form>
+                                                <?php endforeach; ?>
                                             <?php endif; ?>
                                             <a href="<?php echo APP_URL; ?>/groups/show?id=<?php echo urlencode($group['id']); ?>" 
                                                class="btn btn-outline-primary btn-sm" 

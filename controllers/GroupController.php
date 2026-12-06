@@ -323,7 +323,7 @@ class GroupController extends Controller {
     }
     
     /**
-     * Set every active student in one group to Internship or back to Following.
+     * Set every active student in one group to Following, Internship, or Completed.
      */
     public function setEnrollmentStatus() {
         if (!$this->checkGroupAccess()) {
@@ -334,8 +334,14 @@ class GroupController extends Controller {
             return;
         }
         $id = (int) $this->post('id', 0);
-        $status = $this->post('status', '') === 'Internship' ? 'Internship' : 'Following';
-        $back = $this->post('return', '') === 'show' ? 'groups/show?id=' . $id : 'groups';
+        $postedStatus = trim((string) $this->post('status', ''));
+        $status = in_array($postedStatus, ['Following', 'Internship', 'Completed'], true) ? $postedStatus : '';
+        $back = $this->post('return', '') === 'show' ? 'groups/show?id=' . $id : $this->groupsListReturnUrl();
+        if ($status === '') {
+            $_SESSION['error'] = 'Choose Following, Internship, or Completed.';
+            $this->redirect($back);
+            return;
+        }
         if ($id <= 0) {
             $_SESSION['error'] = 'Choose a group first.';
             $this->redirect('groups');
@@ -360,6 +366,36 @@ class GroupController extends Controller {
             $_SESSION['message'] = 'Students in this group are already ' . $status . '.';
         }
         $this->redirect($back);
+    }
+
+    /**
+     * Keep the groups list filters after an enrolment update.
+     */
+    private function groupsListReturnUrl(): string
+    {
+        $query = [];
+        $departmentId = trim((string) $this->post('filter_department_id', ''));
+        $courseId = trim((string) $this->post('filter_course_id', ''));
+        $academicYear = trim((string) $this->post('filter_academic_year', ''));
+        $status = trim((string) $this->post('filter_group_status', ''));
+        $search = trim((string) $this->post('filter_q', ''));
+        if ($departmentId !== '') {
+            $query['department_id'] = $departmentId;
+        }
+        if ($courseId !== '') {
+            $query['course_id'] = $courseId;
+        }
+        if (preg_match('/^\d{4}\/\d{4}$/', $academicYear)) {
+            $query['academic_year'] = $academicYear;
+        }
+        if ($status === 'active' || $status === 'inactive') {
+            $query['status'] = $status;
+        }
+        if ($search !== '') {
+            $query['q'] = function_exists('mb_substr') ? mb_substr($search, 0, 80) : substr($search, 0, 80);
+        }
+
+        return $query === [] ? 'groups' : 'groups?' . http_build_query($query);
     }
 
     /**
