@@ -146,7 +146,7 @@ class DashboardController extends Controller {
                 'staffBreakdown' => $staffBreakdown,
                 'overviewErrors' => $overviewErrors,
             ];
-            
+
             return $this->view('dashboard/index', $data);
         } catch (Throwable $e) {
             error_log('DashboardController::index: ' . $e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine());

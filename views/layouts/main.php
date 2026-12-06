@@ -210,7 +210,7 @@
                             
                             <ul class="sidebar-menu sidebar-menu-ordered<?php echo $isADMRole ? ' sidebar-menu-adm' : ''; ?>">
                             <li data-nav="dashboard">
-                                <a href="<?php echo APP_URL; ?>/<?php echo ($isHOD || !empty($headedDepartments)) ? 'hod/dashboard' : 'dashboard'; ?>" class="<?php echo (isset($page) && $page === 'dashboard') ? 'active' : ''; ?>">
+                                <a href="<?php echo APP_URL; ?>/<?php echo ($userRole !== 'DIR' && ($isHOD || !empty($headedDepartments))) ? 'hod/dashboard' : 'dashboard'; ?>" class="<?php echo (isset($page) && $page === 'dashboard') ? 'active' : ''; ?>">
                                     <i class="fas fa-tachometer-alt"></i>
                                     <span>Dashboard</span>
                                 </a>

@@ -21,11 +21,16 @@ class HODDashboardController extends Controller {
             return;
         }
         
-        // Check if user has access: HOD, IN1, IN2, IN3, FIN, ACC, DIR, REG
+        // Check if user has access: HOD, IN1, IN2, IN3, FIN, ACC, REG. DIR uses the institute dashboard.
         require_once BASE_PATH . '/models/UserModel.php';
         $userModel = new UserModel();
         $userRole = $userModel->getUserRole($_SESSION['user_id']);
-        $allowedRoles = ['HOD', 'IN1', 'IN2', 'IN3', 'LE1', 'LE2', 'SLE', 'FIN', 'ACC', 'DIR', 'REG'];
+        // The Director uses the institute dashboard, not a department dashboard.
+        if ($userRole === 'DIR') {
+            $this->redirect('dashboard');
+            return;
+        }
+        $allowedRoles = ['HOD', 'IN1', 'IN2', 'IN3', 'LE1', 'LE2', 'SLE', 'FIN', 'ACC', 'REG'];
         
         // Anyone assigned as Permanent / Acting / Cover-up head of a department may open it too.
         $headedIds = $userModel->getHeadedDepartmentIds((int) $_SESSION['user_id']);
