@@ -181,7 +181,10 @@ $navItems[] = ['sec-analytics', 'fa-table', 'Breakdown'];
     .dash-alert { margin-bottom: 1rem; border-radius: 12px; }
 
     /* ---------- KPI cards ---------- */
-    .dh-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.85rem; margin-bottom: 1.1rem; }
+    .dh-kpi-stack { display: flex; flex-direction: column; gap: 0.85rem; margin-bottom: 1.1rem; }
+    .dh-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.85rem; margin-bottom: 0; }
+    .dh-kpis.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .dh-kpis.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .dh-kpi {
         position: relative; display: flex; align-items: center; gap: 0.9rem;
         background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 1rem 1.05rem;
@@ -355,7 +358,7 @@ $navItems[] = ['sec-analytics', 'fa-table', 'Breakdown'];
 
     /* ---------- Responsive ---------- */
     @media (max-width: 1100px) {
-        .dh-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .dh-kpis, .dh-kpis.cols-3, .dh-kpis.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         .dh-grid-2, .dh-grid-2.wide-left, .dh-grid-2.wide-right { grid-template-columns: 1fr; }
         .dh-hostel-layout { grid-template-columns: 1fr; }
         .dh-ring-card { display: grid; grid-template-columns: auto 1fr; gap: 1rem; align-items: center; text-align: left; }
@@ -366,7 +369,7 @@ $navItems[] = ['sec-analytics', 'fa-table', 'Breakdown'];
         .dh-hero h1 { font-size: 1.3rem; }
         .dh-actions { display: grid; grid-template-columns: 1fr 1fr; }
         .dh-action { justify-content: center; }
-        .dh-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
+        .dh-kpis, .dh-kpis.cols-3, .dh-kpis.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
         .dh-kpi { flex-direction: column; align-items: flex-start; gap: 0.5rem; padding: 0.85rem; }
         .dh-kpi strong { font-size: 1.5rem; }
         .dh-nav { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
@@ -423,32 +426,38 @@ $navItems[] = ['sec-analytics', 'fa-table', 'Breakdown'];
     </header>
 
     <?php /* ================= KPI cards ================= */ ?>
-    <section class="dh-kpis" aria-label="Key figures">
+    <div class="dh-kpi-stack">
         <?php
-        $kpis = [
-            ['tone-blue', 'fa-user-graduate', 'Students', $totalStudents ?? 0, 'Following + Internship', $canViewStudents ? APP_URL . '/students' : ''],
+        $renderKpis = function (array $kpis, string $cols) use ($h, $n) {
+            echo '<section class="dh-kpis ' . $h($cols) . '" aria-label="Key figures">';
+            foreach ($kpis as $k) {
+                [$tone, $icon, $label, $value, $note, $href] = $k;
+                $tag = $href !== '' ? 'a' : 'div';
+                $hrefAttr = $href !== '' ? ' href="' . $h($href) . '"' : '';
+                echo '<' . $tag . ' class="dh-kpi ' . $h($tone) . '"' . $hrefAttr . '>';
+                echo '<span class="dh-kpi-icon" aria-hidden="true"><i class="fas ' . $h($icon) . '"></i></span>';
+                echo '<span class="dh-kpi-body"><span class="dh-kpi-label">' . $h($label) . '</span>';
+                echo '<strong>' . $n($value) . '</strong><em>' . $h($note) . '</em></span>';
+                echo '</' . $tag . '>';
+            }
+            echo '</section>';
+        };
+        $renderKpis([
             ['tone-green', 'fa-book-reader', 'Following', $enrollStatusCounts['Following'] ?? 0, 'Currently studying', ''],
             ['tone-amber', 'fa-briefcase', 'Internship', $enrollStatusCounts['Internship'] ?? 0, 'On-the-job training', ''],
-            ['tone-teal', 'fa-graduation-cap', 'Completed', $enrollStatusCounts['Completed'] ?? 0, 'Finished · not in total', ''],
-            ['tone-indigo', 'fa-sun', 'Full time', $studyModeTotals['full_time'] ?? 0, 'Current students', ''],
-            ['tone-cyan', 'fa-clock', 'Part time', $studyModeTotals['part_time'] ?? 0, 'Current students', ''],
+            ['tone-teal', 'fa-graduation-cap', 'Completed', $enrollStatusCounts['Completed'] ?? 0, 'Finished · not in the current total', ''],
+        ], 'cols-3');
+        $renderKpis([
+            ['tone-indigo', 'fa-sun', 'Full time', $studyModeTotals['full_time'] ?? 0, 'Following and internship', ''],
+            ['tone-cyan', 'fa-clock', 'Part time', $studyModeTotals['part_time'] ?? 0, 'Following and internship', ''],
+        ], 'cols-2');
+        $renderKpis([
+            ['tone-blue', 'fa-user-graduate', 'Current students', $totalStudents ?? 0, 'Following + Internship', $canViewStudents ? APP_URL . '/students' : ''],
             ['tone-violet', 'fa-chalkboard-user', 'Staff', $totalStaff ?? 0, 'Registered staff', $canViewStaff ? APP_URL . '/staff' : ''],
             ['tone-rose', 'fa-book-open', 'Courses', $totalCourses ?? 0, 'Available courses', $canViewCourses ? APP_URL . '/courses' : ''],
-        ];
-        foreach ($kpis as $k):
-            [$tone, $icon, $label, $value, $note, $href] = $k;
-            $tag = $href !== '' ? 'a' : 'div';
+        ], 'cols-3');
         ?>
-            <<?php echo $tag; ?> class="dh-kpi <?php echo $tone; ?>"<?php echo $href !== '' ? ' href="' . $h($href) . '"' : ''; ?>>
-                <span class="dh-kpi-icon" aria-hidden="true"><i class="fas <?php echo $icon; ?>"></i></span>
-                <span class="dh-kpi-body">
-                    <span class="dh-kpi-label"><?php echo $h($label); ?></span>
-                    <strong><?php echo $n($value); ?></strong>
-                    <em><?php echo $h($note); ?></em>
-                </span>
-            </<?php echo $tag; ?>>
-        <?php endforeach; ?>
-    </section>
+    </div>
 
     <?php /* ================= Section navigation ================= */ ?>
     <nav class="dh-nav" id="dhNav" aria-label="Jump to section">
