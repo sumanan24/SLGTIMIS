@@ -44,11 +44,26 @@
                         
                         <div class="row">
                             <div class="col-md-6 mb-3">
-                                <label class="form-label fw-semibold">Academic Year</label>
-                                <input type="text" class="form-control" 
-                                       value="<?php echo htmlspecialchars($group['academic_year'] ?? 'N/A'); ?>" 
-                                       disabled>
-                                <div class="form-text">Academic year cannot be changed</div>
+                                <label for="academic_year" class="form-label fw-semibold">
+                                    Academic Year <span class="text-danger">*</span>
+                                </label>
+                                <?php
+                                $currentYear = trim((string) ($group['academic_year'] ?? ''));
+                                $yearOptions = $academicYears ?? [];
+                                if ($currentYear !== '' && !in_array($currentYear, $yearOptions, true)) {
+                                    array_unshift($yearOptions, $currentYear);
+                                }
+                                ?>
+                                <select class="form-select" id="academic_year" name="academic_year" required>
+                                    <option value="">Select academic year</option>
+                                    <?php foreach ($yearOptions as $year): ?>
+                                        <option value="<?php echo htmlspecialchars((string) $year); ?>"
+                                            <?php echo $currentYear === (string) $year ? 'selected' : ''; ?>>
+                                            <?php echo htmlspecialchars((string) $year); ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                                <div class="form-text">Students already in this group stay in the group.</div>
                             </div>
 
                             <div class="col-md-6 mb-3">
@@ -67,32 +82,7 @@
                                         </option>
                                     <?php endforeach; ?>
                                 </select>
-                                <div class="form-text">Modules and enrollments for this batch use this version.</div>
-                            </div>
-                        </div>
-                        
-                        <div class="row">
-                            <div class="col-md-4 mb-3">
-                                <label for="group_code" class="form-label fw-semibold">Group Code</label>
-                                <input type="text" class="form-control" id="group_code" name="group_code" maxlength="30"
-                                       value="<?php echo htmlspecialchars((string) ($group['group_code'] ?? '')); ?>">
-                            </div>
-                            <div class="col-md-4 mb-3">
-                                <label for="batch" class="form-label fw-semibold">Batch / Intake</label>
-                                <input type="text" class="form-control" id="batch" name="batch" maxlength="30"
-                                       value="<?php echo htmlspecialchars((string) ($group['batch'] ?? '')); ?>">
-                            </div>
-                            <div class="col-md-4 mb-3">
-                                <label for="instructor_staff_id" class="form-label fw-semibold">Group Instructor</label>
-                                <select class="form-select" id="instructor_staff_id" name="instructor_staff_id">
-                                    <option value="">Not assigned</option>
-                                    <?php foreach (($instructors ?? []) as $ins): ?>
-                                        <option value="<?php echo htmlspecialchars((string) $ins['staff_id']); ?>"
-                                            <?php echo ((string) ($group['instructor_staff_id'] ?? '') === (string) $ins['staff_id']) ? 'selected' : ''; ?>>
-                                            <?php echo htmlspecialchars((string) $ins['staff_name'] . ' (' . $ins['staff_id'] . ')'); ?>
-                                        </option>
-                                    <?php endforeach; ?>
-                                </select>
+                                <div class="form-text">Modules and enrollments for this group use this version.</div>
                             </div>
                         </div>
 
@@ -102,8 +92,8 @@
                                     Status <span class="text-danger">*</span>
                                 </label>
                                 <select class="form-select" id="status" name="status" required>
-                                    <option value="active" <?php echo ($group['status'] === 'active') ? 'selected' : ''; ?>>Active</option>
-                                    <option value="inactive" <?php echo ($group['status'] === 'inactive') ? 'selected' : ''; ?>>Inactive</option>
+                                    <option value="active" <?php echo (($group['status'] ?? '') === 'active') ? 'selected' : ''; ?>>Active</option>
+                                    <option value="inactive" <?php echo (($group['status'] ?? '') === 'inactive') ? 'selected' : ''; ?>>Inactive</option>
                                 </select>
                             </div>
                         </div>

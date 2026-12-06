@@ -233,7 +233,7 @@ class GroupModel extends Model {
     /**
      * Get all groups with course and department info
      */
-    public function getAllWithDetails($departmentId = null, $courseId = null) {
+    public function getAllWithDetails($departmentId = null, $courseId = null, array $filters = []) {
         $sql = "SELECT g.*, c.course_name, c.department_id, d.department_name,
                 COUNT(gs.id) as student_count,
                 (SELECT COUNT(*) FROM `group_students` gsi
@@ -259,6 +259,26 @@ class GroupModel extends Model {
             $sql .= " AND g.course_id = ?";
             $params[] = $courseId;
             $types .= 's';
+        }
+        $academicYear = trim((string) ($filters['academic_year'] ?? ''));
+        if ($academicYear !== '') {
+            $sql .= " AND g.academic_year = ?";
+            $params[] = $academicYear;
+            $types .= 's';
+        }
+        $status = trim((string) ($filters['status'] ?? ''));
+        if ($status === 'active' || $status === 'inactive') {
+            $sql .= " AND g.status = ?";
+            $params[] = $status;
+            $types .= 's';
+        }
+        $search = trim((string) ($filters['search'] ?? ''));
+        if ($search !== '') {
+            $like = '%' . str_replace(['%', '_'], '', $search) . '%';
+            $sql .= " AND (g.name LIKE ? OR c.course_name LIKE ?)";
+            $params[] = $like;
+            $params[] = $like;
+            $types .= 'ss';
         }
         
         $sql .= " GROUP BY g.id ORDER BY g.created_at DESC";

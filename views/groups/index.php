@@ -24,6 +24,78 @@
                     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
                 </div>
             <?php endif; ?>
+
+            <?php
+            $filters = $filters ?? [];
+            $selectedDepartment = (string) ($filters['department_id'] ?? '');
+            $selectedCourse = (string) ($filters['course_id'] ?? '');
+            $selectedYear = (string) ($filters['academic_year'] ?? '');
+            $selectedStatus = (string) ($filters['status'] ?? '');
+            $search = (string) ($filters['q'] ?? '');
+            $lockDepartment = !empty($lockDepartment);
+            $filtersOn = $selectedCourse !== '' || $selectedYear !== '' || $selectedStatus !== '' || $search !== '' || (!$lockDepartment && $selectedDepartment !== '');
+            ?>
+            <form method="get" action="<?php echo APP_URL; ?>/groups" class="row g-3 align-items-end mb-4" id="groupFilterForm">
+                <?php if (!$lockDepartment): ?>
+                <div class="col-12 col-md-6 col-xl-3">
+                    <label for="department_id" class="form-label fw-semibold mb-1">Department</label>
+                    <select class="form-select" id="department_id" name="department_id">
+                        <option value="">All departments</option>
+                        <?php foreach (($departments ?? []) as $dept): ?>
+                            <?php $did = (string) ($dept['department_id'] ?? ''); ?>
+                            <option value="<?php echo htmlspecialchars($did); ?>" <?php echo $selectedDepartment === $did ? 'selected' : ''; ?>>
+                                <?php echo htmlspecialchars($dept['department_name'] ?? $did); ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <?php endif; ?>
+                <div class="col-12 col-md-6 col-xl-3">
+                    <label for="course_id" class="form-label fw-semibold mb-1">Course</label>
+                    <select class="form-select" id="course_id" name="course_id">
+                        <option value="">All courses</option>
+                        <?php foreach (($courses ?? []) as $course): ?>
+                            <?php $cid = (string) ($course['course_id'] ?? ''); ?>
+                            <option value="<?php echo htmlspecialchars($cid); ?>" <?php echo $selectedCourse === $cid ? 'selected' : ''; ?>>
+                                <?php echo htmlspecialchars(trim((string) ($course['course_name'] ?? $cid)) . ' (' . $cid . ')'); ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="col-6 col-md-4 col-xl-2">
+                    <label for="academic_year" class="form-label fw-semibold mb-1">Academic year</label>
+                    <select class="form-select" id="academic_year" name="academic_year">
+                        <option value="">All years</option>
+                        <?php foreach (($academicYears ?? []) as $year): ?>
+                            <option value="<?php echo htmlspecialchars((string) $year); ?>" <?php echo $selectedYear === (string) $year ? 'selected' : ''; ?>>
+                                <?php echo htmlspecialchars((string) $year); ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="col-6 col-md-4 col-xl-2">
+                    <label for="status" class="form-label fw-semibold mb-1">Status</label>
+                    <select class="form-select" id="status" name="status">
+                        <option value="">All</option>
+                        <option value="active" <?php echo $selectedStatus === 'active' ? 'selected' : ''; ?>>Active</option>
+                        <option value="inactive" <?php echo $selectedStatus === 'inactive' ? 'selected' : ''; ?>>Inactive</option>
+                    </select>
+                </div>
+                <div class="col-12 col-md-4 col-xl-2">
+                    <label for="q" class="form-label fw-semibold mb-1">Group name</label>
+                    <input type="search" class="form-control" id="q" name="q" maxlength="80"
+                           value="<?php echo htmlspecialchars($search); ?>" placeholder="Search">
+                </div>
+                <div class="col-12 d-flex flex-wrap gap-2">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-filter me-1"></i>Filter
+                    </button>
+                    <?php if ($filtersOn): ?>
+                    <a href="<?php echo APP_URL; ?>/groups" class="btn btn-outline-secondary">Reset</a>
+                    <?php endif; ?>
+                    <span class="text-muted small align-self-center"><?php echo count($groups ?? []); ?> groups</span>
+                </div>
+            </form>
             
             <?php if (!empty($groups)): ?>
                 <div class="table-responsive">
@@ -113,13 +185,46 @@
             <?php else: ?>
                 <div class="text-center py-5">
                     <i class="fas fa-users fa-3x text-muted mb-3"></i>
-                    <p class="text-muted mb-3">No groups found.</p>
-                    <a href="<?php echo APP_URL; ?>/groups/create" class="btn btn-primary">
-                        <i class="fas fa-plus me-1"></i>Create one now
-                    </a>
+                    <?php if (!empty($filtersOn)): ?>
+                        <p class="text-muted mb-3">No groups match these filters.</p>
+                        <a href="<?php echo APP_URL; ?>/groups" class="btn btn-outline-secondary">Reset filters</a>
+                    <?php else: ?>
+                        <p class="text-muted mb-3">No groups found.</p>
+                        <a href="<?php echo APP_URL; ?>/groups/create" class="btn btn-primary">
+                            <i class="fas fa-plus me-1"></i>Create one now
+                        </a>
+                    <?php endif; ?>
                 </div>
             <?php endif; ?>
         </div>
     </div>
 </div>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    var departmentSelect = document.getElementById('department_id');
+    var courseSelect = document.getElementById('course_id');
+    if (!departmentSelect || !courseSelect) return;
+    var currentCourse = courseSelect.value;
+    departmentSelect.addEventListener('change', function () {
+        var departmentId = departmentSelect.value;
+        courseSelect.innerHTML = '<option value="">All courses</option>';
+        if (!departmentId) return;
+        fetch('<?php echo APP_URL; ?>/groups/get-courses-by-department?department_id=' + encodeURIComponent(departmentId), {
+            headers: { 'Accept': 'application/json' }
+        })
+            .then(function (response) { return response.json(); })
+            .then(function (data) {
+                if (!data || !data.success || !Array.isArray(data.courses)) return;
+                data.courses.forEach(function (course) {
+                    var option = document.createElement('option');
+                    option.value = course.course_id;
+                    option.textContent = course.course_name + ' (' + course.course_id + ')';
+                    if (course.course_id === currentCourse) option.selected = true;
+                    courseSelect.appendChild(option);
+                });
+            })
+            .catch(function () {});
+    });
+});
+</script>
 

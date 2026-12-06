@@ -49,15 +49,61 @@ class GroupController extends Controller {
         }
         
         $groupModel = $this->model('GroupModel');
-        $departmentId = $this->getUserDepartment();
-        
-        // Get groups (filtered by department for HOD/IN1/IN2/IN3, all for ADM)
-        $groups = $groupModel->getAllWithDetails($departmentId);
+        $departmentModel = $this->model('DepartmentModel');
+        $courseModel = $this->model('CourseModel');
+        $studentModel = $this->model('StudentModel');
+        $userDepartmentId = $this->getUserDepartment();
+        $lockDepartment = $userDepartmentId !== null && $userDepartmentId !== '';
+
+        $departmentId = $lockDepartment ? (string) $userDepartmentId : trim((string) $this->get('department_id', ''));
+        $courseId = trim((string) $this->get('course_id', ''));
+        $academicYear = trim((string) $this->get('academic_year', ''));
+        $status = trim((string) $this->get('status', ''));
+        $search = trim((string) $this->get('q', ''));
+        if (!preg_match('/^\d{4}\/\d{4}$/', $academicYear)) {
+            $academicYear = '';
+        }
+        if (!in_array($status, ['active', 'inactive'], true)) {
+            $status = '';
+        }
+        if (strlen($search) > 80) {
+            $search = function_exists('mb_substr') ? mb_substr($search, 0, 80) : substr($search, 0, 80);
+        }
+
+        $groups = $groupModel->getAllWithDetails(
+            $departmentId !== '' ? $departmentId : null,
+            $courseId !== '' ? $courseId : null,
+            [
+                'academic_year' => $academicYear,
+                'status' => $status,
+                'search' => $search,
+            ]
+        );
+
+        if ($lockDepartment) {
+            $dept = $departmentModel->getById($userDepartmentId);
+            $departments = $dept ? [$dept] : [];
+        } else {
+            $departments = $departmentModel->getAll();
+        }
+        $courseFilters = $departmentId !== '' ? ['department_id' => $departmentId] : [];
+        $courses = $courseModel->getCoursesWithDepartment($courseFilters);
         
         $data = [
             'title' => 'Student Groups',
             'page' => 'groups',
             'groups' => $groups,
+            'departments' => $departments,
+            'courses' => $courses,
+            'academicYears' => $studentModel->getAcademicYears(),
+            'lockDepartment' => $lockDepartment,
+            'filters' => [
+                'department_id' => $departmentId,
+                'course_id' => $courseId,
+                'academic_year' => $academicYear,
+                'status' => $status,
+                'q' => $search,
+            ],
             'message' => $_SESSION['message'] ?? null,
             'error' => $_SESSION['error'] ?? null
         ];
@@ -141,23 +187,13 @@ class GroupController extends Controller {
                 }
             }
             
-            $extra = $this->readGroupExtraFields($groupModel, $courseId, $academicYear, 0);
-            if ($extra['error'] !== null) {
-                $_SESSION['error'] = $extra['error'];
-                $this->redirect('groups/create' . $createReturnQs);
-                return;
-            }
-
-            // Create group
+            // Group code, batch, and instructor are left empty at create time.
             $groupData = [
                 'name' => $name,
                 'course_id' => $courseId,
                 'course_version' => $courseVersion,
                 'academic_year' => $academicYear,
                 'status' => $status === 'inactive' ? 'inactive' : 'active',
-                'group_code' => $extra['group_code'],
-                'batch' => $extra['batch'],
-                'instructor_staff_id' => $extra['instructor_staff_id'],
                 'created_by' => $_SESSION['user_name'] ?? null,
                 'created_at' => date('Y-m-d H:i:s')
             ];
@@ -201,7 +237,6 @@ class GroupController extends Controller {
                 'departments' => $departments,
                 'academicYears' => $academicYears,
                 'courses' => [],
-                'instructors' => $this->model('GroupTimetableModel')->listStaff($departmentId ?: ''),
                 'preCourseId' => $preCourseId,
                 'preCourseName' => $preCourseName,
                 'preDepartmentId' => $preDepartmentId,
@@ -649,6 +684,7 @@ class GroupController extends Controller {
             $name = trim($this->post('name', ''));
             $status = trim($this->post('status', 'active'));
             $courseVersion = (int) $this->post('course_version', 0);
+            $academicYear = trim($this->post('academic_year', ''));
             
             // Validation
             if (empty($name)) {
@@ -663,22 +699,24 @@ class GroupController extends Controller {
                 $this->redirect('groups/edit?id=' . urlencode($id));
                 return;
             }
-            
-            $extra = $this->readGroupExtraFields($groupModel, (string) ($group['course_id'] ?? ''), (string) ($group['academic_year'] ?? ''), (int) $id);
-            if ($extra['error'] !== null) {
-                $_SESSION['error'] = $extra['error'];
+
+            $allowedYears = $studentModel->getAcademicYears();
+            $currentYear = trim((string) ($group['academic_year'] ?? ''));
+            if ($currentYear !== '' && !in_array($currentYear, $allowedYears, true)) {
+                $allowedYears[] = $currentYear;
+            }
+            if ($academicYear === '' || !preg_match('/^\d{4}\/\d{4}$/', $academicYear) || !in_array($academicYear, $allowedYears, true)) {
+                $_SESSION['error'] = 'Select a valid academic year.';
                 $this->redirect('groups/edit?id=' . urlencode($id));
                 return;
             }
-
-            // Update group
+            
+            // Group code, batch, and instructor stay as they already are.
             $groupData = [
                 'name' => $name,
                 'status' => $status === 'inactive' ? 'inactive' : 'active',
                 'course_version' => $courseVersion,
-                'group_code' => $extra['group_code'],
-                'batch' => $extra['batch'],
-                'instructor_staff_id' => $extra['instructor_staff_id'],
+                'academic_year' => $academicYear,
             ];
             
             $result = $groupModel->updateGroup($id, $groupData);
@@ -722,7 +760,6 @@ class GroupController extends Controller {
                 'courses' => $courses,
                 'academicYears' => $academicYears,
                 'versions' => $versions,
-                'instructors' => $this->model('GroupTimetableModel')->listStaff($group['department_id'] ?? ''),
                 'error' => $_SESSION['error'] ?? null
             ];
             unset($_SESSION['error']);
@@ -905,41 +942,6 @@ class GroupController extends Controller {
         $this->redirect($back);
     }
 
-    /**
-     * Validate and normalise group code, batch and group instructor from the submitted form.
-     *
-     * @return array{error:?string, group_code:string, batch:?string, instructor_staff_id:?string}
-     */
-    private function readGroupExtraFields($groupModel, $courseId, $academicYear, $excludeId) {
-        $code = trim((string) $this->post('group_code', ''));
-        $batch = trim((string) $this->post('batch', ''));
-        $instructor = trim((string) $this->post('instructor_staff_id', ''));
-        $result = ['error' => null, 'group_code' => $code, 'batch' => $batch === '' ? null : mb_substr($batch, 0, 30), 'instructor_staff_id' => null];
-
-        if ($code === '') {
-            $result['group_code'] = $groupModel->suggestGroupCode($courseId, $academicYear);
-        } elseif (!preg_match('/^[A-Za-z0-9][A-Za-z0-9\-\/_ ]{1,29}$/', $code)) {
-            $result['error'] = 'Group code may contain letters, numbers, spaces, - / _ (2-30 characters).';
-        } elseif ($groupModel->groupCodeExists($code, $excludeId)) {
-            $result['error'] = 'Group code "' . $code . '" is already used by another group.';
-        }
-        if ($instructor !== '') {
-            $found = false;
-            foreach ($this->model('GroupTimetableModel')->listStaff($this->getUserDepartment() ?: '') as $s) {
-                if ((string) $s['staff_id'] === $instructor) {
-                    $found = true;
-                    break;
-                }
-            }
-            if (!$found) {
-                $result['error'] = $result['error'] ?? 'Select a valid instructor from the department.';
-            } else {
-                $result['instructor_staff_id'] = $instructor;
-            }
-        }
-        return $result;
-    }
-    
     /**
      * Get courses by department (AJAX)
      */

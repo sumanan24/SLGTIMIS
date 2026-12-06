@@ -117,12 +117,14 @@ if ($preCourseId !== '') {
     border-color: var(--navy);
     box-shadow: 0 0 0 3px rgba(0, 51, 102, .12);
 }
-.gc-field .hint {
+.gc-field .hint,
+.gc-note {
     margin-top: .3rem;
     font-size: .78rem;
     color: var(--muted);
     min-height: 1.1em;
 }
+.gc-note { margin: .15rem 0 0; }
 .gc-actions {
     display: flex;
     flex-wrap: wrap;
@@ -154,7 +156,7 @@ if ($preCourseId !== '') {
     <div class="gc-top">
         <div>
             <h1>Create group</h1>
-            <p class="sub">Set course, year, and group details</p>
+            <p class="sub">Department, course, academic year, and group name</p>
         </div>
         <a href="<?php echo $e($backUrl); ?>" class="btn btn-outline-secondary btn-sm">
             <i class="fas fa-arrow-left me-1"></i>Back
@@ -228,34 +230,10 @@ if ($preCourseId !== '') {
         <div class="gc-sec">
             <h2>Group</h2>
             <div class="gc-grid">
-                <div class="gc-field full">
+                <div class="gc-field">
                     <label for="name">Group name <span class="req">*</span></label>
                     <input type="text" class="form-control" id="name" name="name" maxlength="255" required
-                           placeholder="e.g. 4CS 2026 A">
-                </div>
-
-                <div class="gc-field">
-                    <label for="group_code">Group code</label>
-                    <input type="text" class="form-control" id="group_code" name="group_code" maxlength="30"
-                           placeholder="Optional">
-                </div>
-
-                <div class="gc-field">
-                    <label for="batch">Batch / intake</label>
-                    <input type="text" class="form-control" id="batch" name="batch" maxlength="30"
-                           placeholder="Optional">
-                </div>
-
-                <div class="gc-field">
-                    <label for="instructor_staff_id">Instructor</label>
-                    <select class="form-select" id="instructor_staff_id" name="instructor_staff_id">
-                        <option value="">Not assigned</option>
-                        <?php foreach (($instructors ?? []) as $ins): ?>
-                            <option value="<?php echo $e($ins['staff_id']); ?>">
-                                <?php echo $e(($ins['staff_name'] ?? '') . ' (' . $ins['staff_id'] . ')'); ?>
-                            </option>
-                        <?php endforeach; ?>
-                    </select>
+                           placeholder="e.g. L4 Batch 05">
                 </div>
 
                 <div class="gc-field">
@@ -265,6 +243,7 @@ if ($preCourseId !== '') {
                         <option value="inactive">Inactive</option>
                     </select>
                 </div>
+                <p class="gc-note">Group code, batch, and instructor can be added later when you edit the group.</p>
             </div>
         </div>
 
