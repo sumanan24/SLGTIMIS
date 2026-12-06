@@ -291,7 +291,7 @@ class GroupModel extends Model {
             $types .= 'ss';
         }
         
-        $sql .= " GROUP BY g.id ORDER BY g.created_at DESC";
+        $sql .= " GROUP BY g.id ORDER BY d.department_name ASC, g.academic_year DESC, c.course_name ASC, g.name ASC";
         
         if (!empty($params)) {
             $stmt = $this->db->prepare($sql);
