@@ -206,15 +206,67 @@
                             $busSeasonPages = ['bus-season-requests-sao', 'bus-season-payments'];
                             $paymentsPages = ['payments', 'payments-create', 'payments-edit', 'payments-delete', 'payments-report'];
                             $hasStaffApprovalAccess = $isADMRole;
+                            $staffFocusedNav = false;
+                            $staffDevicePages = ['staff-attendance-device', 'staff-attendance-device-daily', 'staff-attendance-device-month', 'staff-attendance-device-sync', 'staff-attendance-device-users'];
+                            if (isset($_SESSION['user_id'], $userModel) && is_object($userModel)) {
+                                $staffFocusedNav = $userModel->usesStaffFocusedNav((int) $_SESSION['user_id']);
+                            }
+                            if (!empty($staffFocusedNav)) {
+                                // Staff-only menu: hide institute modules from the sidebar.
+                                $canMenuStudents = false;
+                                $canMenuDepartments = false;
+                                $canMenuCourses = false;
+                                $canMenuFacilities = false;
+                                $canMenuServices = false;
+                                $canMenuLifecycle = false;
+                                $canViewDevices = false;
+                                $canViewPaymentsMenu = false;
+                                $canProcessBusSeasonMenu = false;
+                                $canViewStudentApplications = false;
+                                $canViewApplicationAdmissionSchedules = false;
+                                $canViewComplaintLetters = false;
+                                $canAccessExamsModule = false;
+                                $hasAttendanceAccess = false;
+                                $hasAttendanceReportAccess = false;
+                                $hasMonthAttendanceSheetAccess = false;
+                                $hasAttendanceRangeSummaryAccess = false;
+                                $hasGroupAccess = false;
+                                $hasInstructorDiaryAccess = false;
+                                $canStaffModuleEnroll = false;
+                                $hasStaffApprovalAccess = false;
+                                $showProfilePhotoMenu = false;
+                                $canStudentFingerprintAttendance = false;
+                                $canStudentAttendanceSaoDashboard = false;
+                                $canStudentFingerprintImport = false;
+                            }
                             ?>
                             
-                            <ul class="sidebar-menu sidebar-menu-ordered<?php echo $isADMRole ? ' sidebar-menu-adm' : ''; ?>">
+                            <ul class="sidebar-menu sidebar-menu-ordered<?php echo $isADMRole ? ' sidebar-menu-adm' : ''; ?><?php echo !empty($staffFocusedNav) ? ' sidebar-menu-staff-focus' : ''; ?>">
                             <li data-nav="dashboard">
                                 <a href="<?php echo APP_URL; ?>/<?php echo ($userRole !== 'DIR' && ($isHOD || !empty($headedDepartments))) ? 'hod/dashboard' : 'dashboard'; ?>" class="<?php echo (isset($page) && $page === 'dashboard') ? 'active' : ''; ?>">
                                     <i class="fas fa-tachometer-alt"></i>
                                     <span>Dashboard</span>
                                 </a>
                             </li>
+
+                            <?php if (!empty($staffFocusedNav)): ?>
+                            <?php if (!empty($canMenuStaff)): ?>
+                            <li data-nav="staff">
+                                <a href="<?php echo APP_URL; ?>/staff" class="<?php echo (isset($page) && $page === 'staff') ? 'active' : ''; ?>">
+                                    <i class="fas fa-chalkboard-teacher"></i>
+                                    <span>Staff</span>
+                                </a>
+                            </li>
+                            <?php endif; ?>
+                            <?php if (!empty($canStaffDeviceAttendanceMenu)): ?>
+                            <li data-nav="staff-attendance">
+                                <a href="<?php echo APP_URL; ?>/attendance/staff-device" class="<?php echo (isset($page) && in_array($page, $staffDevicePages, true)) ? 'active' : ''; ?>">
+                                    <i class="fas fa-id-card"></i>
+                                    <span>Staff Attendance</span>
+                                </a>
+                            </li>
+                            <?php endif; ?>
+                            <?php else: /* full institute menu */ ?>
 
                             <?php if (!$isSAO): ?>
                             <!-- Deputy Principal Education Branch - Hidden for SAO -->
@@ -948,9 +1000,11 @@ $educationPages = ['departments', 'courses', 'modules', 'staff', 'academic-years
                             </li>
                             <?php endif; ?>
 
+                            <?php endif; /* end staffFocusedNav else */ ?>
+
                             <?php
                             // Check if user is admin or ADM and show security menu
-                            if (isset($_SESSION['user_id'])) {
+                            if (isset($_SESSION['user_id']) && empty($staffFocusedNav)) {
                                 require_once BASE_PATH . '/models/UserModel.php';
                                 $userModel = new UserModel();
                                 $isAdminUser = $userModel->isAdmin($_SESSION['user_id']);

@@ -4,13 +4,22 @@ $h = static function ($value) {
 };
 $canManageStaff = !empty($canManageStaff);
 $canOpenPersonalFile = !empty($canOpenPersonalFile);
-$search = $search ?? '';
+$search = (string) ($search ?? '');
+$filters = $filters ?? ['status' => '', 'position' => '', 'staff_type' => '', 'department_id' => ''];
+$status = (string) ($filters['status'] ?? '');
+$position = (string) ($filters['position'] ?? '');
+$staffType = (string) ($filters['staff_type'] ?? '');
+$departmentId = (string) ($filters['department_id'] ?? '');
+$lockedDepartmentId = (string) ($lockedDepartmentId ?? '');
+$departments = $departments ?? [];
+$positionOptions = $positionOptions ?? [];
+$staffTypes = $staffTypes ?? ['Permanent', 'On Contract', 'Visiting Lecturer'];
 $staff = $staff ?? [];
 $total = (int) ($total ?? 0);
 $currentPage = max(1, (int) ($currentPage ?? 1));
 $totalPages = max(1, (int) ($totalPages ?? 1));
 $showActions = $canManageStaff || $canOpenPersonalFile;
-$colCount = 6 + ($showActions ? 1 : 0);
+$hasActiveFilters = $search !== '' || $status !== '' || $position !== '' || $staffType !== '' || $departmentId !== '';
 
 $initials = static function ($name) {
     $parts = preg_split('/\s+/', trim((string) $name), -1, PREG_SPLIT_NO_EMPTY);
@@ -21,10 +30,21 @@ $initials = static function ($name) {
     $last = count($parts) > 1 ? mb_substr($parts[count($parts) - 1], 0, 1) : '';
     return mb_strtoupper($first . $last);
 };
-$pageUrl = static function ($page) use ($search) {
-    return '?page=' . (int) $page . ($search !== '' ? '&search=' . urlencode($search) : '');
+$queryBase = array_filter([
+    'search' => $search,
+    'status' => $status,
+    'position' => $position,
+    'staff_type' => $staffType,
+    'department_id' => $departmentId,
+], static function ($v) {
+    return $v !== '' && $v !== null;
+});
+$pageUrl = static function ($page) use ($queryBase) {
+    $q = $queryBase;
+    $q['page'] = (int) $page;
+    return '?' . http_build_query($q);
 };
-$perPage = 20; // keep in sync with StaffController::index()
+$perPage = 20;
 $firstShown = ($currentPage - 1) * $perPage + 1;
 ?>
 <style>
@@ -37,112 +57,81 @@ $firstShown = ($currentPage - 1) * $perPage + 1;
     --sti-accent: #0d6efd;
     max-width: 1600px;
 }
-
-/* Header */
 .sti-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    margin-bottom: 1.1rem;
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; margin-bottom: 1rem;
 }
 .sti-title { font-size: 1.3rem; font-weight: 700; color: var(--sti-text); margin: 0 0 0.2rem; line-height: 1.3; }
-.sti-title i { color: var(--sti-accent); }
+.sti-title i { color: var(--sti-navy); }
 .sti-lead { margin: 0; font-size: 0.875rem; color: var(--sti-muted); }
 .sti-head .btn {
-    flex-shrink: 0;
-    min-height: 40px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    white-space: nowrap;
+    flex-shrink: 0; min-height: 40px; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap;
 }
 
-/* Panel */
-.sti-panel { background: #fff; border: 1px solid var(--sti-border); border-radius: 0.65rem; overflow: hidden; }
-
-/* Toolbar */
-.sti-toolbar {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    padding: 0.85rem 1rem;
-    border-bottom: 1px solid var(--sti-border);
-    background: var(--sti-soft);
+.sti-panel { background: #fff; border: 1px solid var(--sti-border); border-radius: 0.75rem; overflow: hidden; margin-bottom: 0.9rem; }
+.sti-panel-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap;
+    padding: 0.8rem 1rem; border-bottom: 1px solid var(--sti-border); background: var(--sti-soft);
 }
-.sti-search { display: flex; flex: 1 1 auto; gap: 0.5rem; min-width: 0; margin: 0; }
-.sti-search-field { position: relative; flex: 1 1 auto; min-width: 0; }
-.sti-search-field i {
-    position: absolute;
-    left: 0.85rem;
-    top: 50%;
-    transform: translateY(-50%);
-    color: #94a3b8;
-    font-size: 0.85rem;
-    pointer-events: none;
-}
-.sti-search-field .form-control {
-    width: 100%;
-    height: 40px;
-    padding-left: 2.35rem;
-    border-radius: 8px;
-    border-color: #cbd5e1;
-    font-size: 0.9rem;
-}
-.sti-search-field .form-control:focus {
-    border-color: var(--sti-navy);
-    box-shadow: 0 0 0 3px rgba(0, 31, 63, 0.12);
-}
-.sti-search .btn {
-    height: 40px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    white-space: nowrap;
-    border-radius: 8px;
-}
+.sti-panel-head h2 { margin: 0; font-size: 0.78rem; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; color: var(--sti-navy); }
 .sti-count {
-    flex-shrink: 0;
-    font-size: 0.8125rem;
-    font-weight: 600;
-    color: #475569;
-    background: #fff;
-    border: 1px solid var(--sti-border);
-    border-radius: 999px;
-    padding: 0.35rem 0.8rem;
-    white-space: nowrap;
+    font-size: 0.8rem; font-weight: 700; color: #475569; background: #fff;
+    border: 1px solid var(--sti-border); border-radius: 999px; padding: 0.28rem 0.75rem; white-space: nowrap;
 }
 
-/* Table */
+.sti-filters { padding: 1rem 1rem 0.85rem; }
+.sti-filters .row { --bs-gutter-x: 0.75rem; --bs-gutter-y: 0.75rem; }
+.sti-field label {
+    display: block; margin-bottom: 0.28rem; font-size: 0.72rem; font-weight: 750;
+    letter-spacing: 0.04em; text-transform: uppercase; color: var(--sti-muted);
+}
+.sti-field .form-control,
+.sti-field .form-select {
+    min-height: 40px; border-radius: 8px; border-color: #cbd5e1; font-size: 0.875rem;
+}
+.sti-field .form-control:focus,
+.sti-field .form-select:focus {
+    border-color: var(--sti-navy); box-shadow: 0 0 0 3px rgba(0, 31, 63, 0.12);
+}
+.sti-search-field { position: relative; }
+.sti-search-field i {
+    position: absolute; left: 0.85rem; top: 50%; transform: translateY(-50%);
+    color: #94a3b8; font-size: 0.85rem; pointer-events: none;
+}
+.sti-search-field .form-control { padding-left: 2.35rem; }
+.sti-filter-foot {
+    display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap;
+    margin-top: 0.85rem; padding-top: 0.85rem; border-top: 1px solid #eef2f7;
+}
+.sti-filter-foot .sti-hint { margin: 0; font-size: 0.8rem; color: var(--sti-muted); }
+.sti-filter-foot .btn {
+    min-height: 38px; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; font-weight: 650;
+}
+
+.sti-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; padding: 0 1rem 0.85rem; }
+.sti-chip-filter {
+    display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.28rem 0.65rem;
+    border-radius: 999px; background: #eef3f8; color: var(--sti-navy); font-size: 0.76rem; font-weight: 700;
+}
+.sti-chip-filter a { color: #64748b; text-decoration: none; line-height: 1; }
+.sti-chip-filter a:hover { color: #b91c1c; }
+
 .sti-table { width: 100%; margin: 0; table-layout: fixed; border-collapse: collapse; }
 .sti-table thead th {
-    padding: 0.7rem 1rem;
-    font-size: 0.7rem;
-    font-weight: 700;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-    color: var(--sti-muted);
-    background: #fff;
-    border-bottom: 1px solid var(--sti-border);
-    white-space: nowrap;
-    text-align: left;
-    vertical-align: middle;
+    padding: 0.7rem 1rem; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase;
+    color: var(--sti-muted); background: #fff; border-bottom: 1px solid var(--sti-border); white-space: nowrap; text-align: left; vertical-align: middle;
 }
 .sti-table tbody td {
-    padding: 0.75rem 1rem;
-    vertical-align: middle;
-    border-bottom: 1px solid #f1f5f9;
-    font-size: 0.875rem;
-    color: var(--sti-text);
-    overflow: hidden;
+    padding: 0.75rem 1rem; vertical-align: middle; border-bottom: 1px solid #f1f5f9;
+    font-size: 0.875rem; color: var(--sti-text); overflow: hidden;
 }
 .sti-table tbody tr:last-child td { border-bottom: 0; }
 .sti-table tbody tr:hover td { background: #f8fafc; }
 .sti-table col.c-no { width: 56px; }
 .sti-table col.c-person { width: auto; }
 .sti-table col.c-finger { width: 100px; }
-.sti-table col.c-dept { width: 21%; }
-.sti-table col.c-pos { width: 19%; }
+.sti-table col.c-dept { width: 18%; }
+.sti-table col.c-pos { width: 16%; }
+.sti-table col.c-type { width: 120px; }
 .sti-table col.c-status { width: 120px; }
 .sti-table col.c-actions { width: 104px; }
 .sti-table th.c-no, .sti-table td.c-no { text-align: center; color: var(--sti-muted); font-variant-numeric: tabular-nums; }
@@ -150,63 +139,28 @@ $firstShown = ($currentPage - 1) * $perPage + 1;
 
 .sti-person { display: flex; align-items: center; gap: 0.75rem; min-width: 0; }
 .sti-avatar {
-    flex: 0 0 38px;
-    width: 38px;
-    height: 38px;
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: #e0e7ff;
-    color: #3730a3;
-    font-size: 0.8rem;
-    font-weight: 700;
-    letter-spacing: 0.02em;
+    flex: 0 0 38px; width: 38px; height: 38px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    background: #e8eef6; color: #001f3f; font-size: 0.8rem; font-weight: 700;
 }
 .sti-person-text { min-width: 0; line-height: 1.3; }
 .sti-name { display: block; font-weight: 600; color: var(--sti-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sti-sub { display: block; font-size: 0.78rem; color: var(--sti-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sti-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
-.sti-ellipsis { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sti-muted { color: #94a3b8; }
-
-.sti-chip {
-    display: inline-block;
-    max-width: 100%;
-    padding: 0.2rem 0.6rem;
-    border-radius: 6px;
-    background: #f1f5f9;
-    color: #334155;
-    font-size: 0.8rem;
-    font-weight: 500;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    vertical-align: middle;
+.sti-tag {
+    display: inline-block; max-width: 100%; padding: 0.2rem 0.55rem; border-radius: 6px;
+    background: #f1f5f9; color: #334155; font-size: 0.8rem; font-weight: 500;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: middle;
 }
 .sti-pos {
-    display: inline-block;
-    max-width: 100%;
-    padding: 0.2rem 0.55rem;
-    border-radius: 6px;
-    background: #eff6ff;
-    color: #1d4ed8;
-    font-size: 0.8rem;
-    font-weight: 600;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    vertical-align: middle;
+    display: inline-block; max-width: 100%; padding: 0.2rem 0.55rem; border-radius: 6px;
+    background: #eef3f8; color: #0b4a8f; font-size: 0.8rem; font-weight: 600;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: middle;
 }
 .sti-status {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-    padding: 0.2rem 0.65rem;
-    border-radius: 999px;
-    font-size: 0.75rem;
-    font-weight: 600;
-    white-space: nowrap;
+    display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.2rem 0.65rem;
+    border-radius: 999px; font-size: 0.75rem; font-weight: 600; white-space: nowrap;
 }
 .sti-status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .sti-status.is-working { background: #dcfce7; color: #166534; }
@@ -214,80 +168,46 @@ $firstShown = ($currentPage - 1) * $perPage + 1;
 
 .sti-actions { display: inline-flex; align-items: center; justify-content: flex-end; gap: 0.35rem; }
 .sti-actions .btn {
-    width: 34px;
-    height: 34px;
-    padding: 0;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 8px;
+    width: 34px; height: 34px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px;
 }
 
-/* Footer / pager */
 .sti-foot {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-    flex-wrap: wrap;
-    padding: 0.8rem 1rem;
-    border-top: 1px solid var(--sti-border);
-    background: var(--sti-soft);
-    font-size: 0.8125rem;
-    color: var(--sti-muted);
+    display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap;
+    padding: 0.8rem 1rem; border-top: 1px solid var(--sti-border); background: var(--sti-soft);
+    font-size: 0.8125rem; color: var(--sti-muted);
 }
 .sti-foot .pagination { margin: 0; flex-wrap: wrap; }
 .sti-foot .page-link { min-width: 34px; text-align: center; }
-
-/* Empty */
 .sti-empty { text-align: center; padding: 3rem 1rem; color: var(--sti-muted); }
 .sti-empty i { font-size: 2rem; color: #cbd5e1; margin-bottom: 0.75rem; display: block; }
 .sti-empty p { margin: 0 0 1rem; }
 
-/* Medium screens: drop low-priority columns */
 @media (max-width: 1199.98px) {
     .sti-table col.c-finger, .sti-table th.c-finger, .sti-table td.c-finger { display: none; }
 }
 @media (max-width: 991.98px) {
-    .sti-table col.c-dept, .sti-table th.c-dept, .sti-table td.c-dept { display: none; }
+    .sti-table col.c-type, .sti-table th.c-type, .sti-table td.c-type { display: none; }
 }
-
-/* Phones: stacked cards */
 @media (max-width: 767.98px) {
     .sti.container-fluid { padding-left: 0.75rem !important; padding-right: 0.75rem !important; }
     .sti-head { align-items: stretch; flex-direction: column; }
     .sti-head .btn { width: 100%; }
-    .sti-toolbar { flex-direction: column; align-items: stretch; }
-    .sti-search { flex-wrap: wrap; }
-    .sti-search-field { flex: 1 1 100%; }
-    .sti-search .btn { flex: 1 1 0; }
-    .sti-search-field .form-control { font-size: 16px; }
-    .sti-count { align-self: flex-start; }
-
+    .sti-filter-foot { flex-direction: column; align-items: stretch; }
+    .sti-filter-foot .d-flex { width: 100%; }
+    .sti-filter-foot .btn { flex: 1; }
     .sti-table, .sti-table tbody, .sti-table tr, .sti-table td { display: block; width: 100%; }
     .sti-table colgroup, .sti-table thead { display: none; }
     .sti-table tbody tr { padding: 0.85rem 1rem; border-bottom: 1px solid var(--sti-border); }
     .sti-table tbody tr:last-child { border-bottom: 0; }
-    .sti-table tbody td,
-    .sti-table tbody tr:hover td { padding: 0.3rem 0; border: 0; background: transparent; }
+    .sti-table tbody td, .sti-table tbody tr:hover td { padding: 0.3rem 0; border: 0; background: transparent; }
     .sti-table td.c-no { display: none; }
     .sti-table td.c-person { padding-bottom: 0.6rem; }
-    .sti-table td.c-finger, .sti-table td.c-dept, .sti-table td.c-pos, .sti-table td.c-status {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 1rem;
-        text-align: right;
+    .sti-table td.c-finger, .sti-table td.c-dept, .sti-table td.c-pos, .sti-table td.c-type, .sti-table td.c-status {
+        display: flex; align-items: center; justify-content: space-between; gap: 1rem; text-align: right;
     }
     .sti-table td[data-label]::before {
-        content: attr(data-label);
-        flex: 0 0 auto;
-        font-size: 0.7rem;
-        font-weight: 700;
-        letter-spacing: 0.05em;
-        text-transform: uppercase;
-        color: var(--sti-muted);
-        text-align: left;
+        content: attr(data-label); flex: 0 0 auto; font-size: 0.7rem; font-weight: 700;
+        letter-spacing: 0.05em; text-transform: uppercase; color: var(--sti-muted); text-align: left;
     }
     .sti-table td.c-actions { padding-top: 0.6rem; text-align: left; }
     .sti-table td.c-actions::before { display: none; }
@@ -302,7 +222,7 @@ $firstShown = ($currentPage - 1) * $perPage + 1;
     <div class="sti-head">
         <div>
             <h1 class="sti-title"><i class="fas fa-chalkboard-teacher me-2"></i>Staff</h1>
-            <p class="sti-lead">Browse staff members, open personal files and manage records.</p>
+            <p class="sti-lead">Find staff by name, department, position, type or status.</p>
         </div>
         <?php if ($canManageStaff): ?>
             <a href="<?php echo APP_URL; ?>/staff/create" class="btn btn-primary">
@@ -325,22 +245,101 @@ $firstShown = ($currentPage - 1) * $perPage + 1;
     <?php endif; ?>
 
     <div class="sti-panel">
-        <div class="sti-toolbar">
-            <form method="GET" action="<?php echo APP_URL; ?>/staff" class="sti-search">
-                <div class="sti-search-field">
-                    <i class="fas fa-search"></i>
-                    <input type="text" name="search" class="form-control"
-                           placeholder="Search name, username, finger no, email or NIC"
-                           value="<?php echo $h($search); ?>" autocomplete="off">
-                </div>
-                <button type="submit" class="btn btn-primary">Search</button>
-                <?php if ($search !== ''): ?>
-                    <a href="<?php echo APP_URL; ?>/staff" class="btn btn-outline-secondary">Clear</a>
-                <?php endif; ?>
-            </form>
+        <div class="sti-panel-head">
+            <h2><i class="fas fa-sliders-h me-2"></i>Filters</h2>
             <span class="sti-count"><?php echo number_format($total); ?> member<?php echo $total === 1 ? '' : 's'; ?></span>
         </div>
+        <form method="GET" action="<?php echo APP_URL; ?>/staff" class="sti-filters">
+            <div class="row">
+                <div class="col-12 col-lg-4 sti-field">
+                    <label for="search">Search</label>
+                    <div class="sti-search-field">
+                        <i class="fas fa-search"></i>
+                        <input type="text" id="search" name="search" class="form-control"
+                               placeholder="Name, ID, finger no, email or NIC"
+                               value="<?php echo $h($search); ?>" autocomplete="off">
+                    </div>
+                </div>
+                <div class="col-6 col-md-4 col-lg-2 sti-field">
+                    <label for="status">Status</label>
+                    <select class="form-select" id="status" name="status">
+                        <option value="">All</option>
+                        <option value="Working" <?php echo $status === 'Working' ? 'selected' : ''; ?>>Working</option>
+                        <option value="Resigned" <?php echo $status === 'Resigned' ? 'selected' : ''; ?>>Resigned</option>
+                        <option value="Terminated" <?php echo $status === 'Terminated' ? 'selected' : ''; ?>>Terminated</option>
+                    </select>
+                </div>
+                <div class="col-6 col-md-4 col-lg-2 sti-field">
+                    <label for="staff_type">Type</label>
+                    <select class="form-select" id="staff_type" name="staff_type">
+                        <option value="">All</option>
+                        <?php foreach ($staffTypes as $typeOpt): ?>
+                            <option value="<?php echo $h($typeOpt); ?>" <?php echo $staffType === $typeOpt ? 'selected' : ''; ?>>
+                                <?php echo $h($typeOpt); ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <?php if ($lockedDepartmentId === ''): ?>
+                <div class="col-6 col-md-4 col-lg-2 sti-field">
+                    <label for="department_id">Department</label>
+                    <select class="form-select" id="department_id" name="department_id">
+                        <option value="">All</option>
+                        <?php foreach ($departments as $deptCode => $deptName): ?>
+                            <option value="<?php echo $h($deptCode); ?>" <?php echo $departmentId === (string) $deptCode ? 'selected' : ''; ?>>
+                                <?php echo $h($deptName); ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <?php endif; ?>
+                <div class="col-6 col-md-4 col-lg-2 sti-field">
+                    <label for="position">Position</label>
+                    <select class="form-select" id="position" name="position">
+                        <option value="">All</option>
+                        <?php foreach ($positionOptions as $posCode => $posName): ?>
+                            <option value="<?php echo $h($posCode); ?>" <?php echo $position === (string) $posCode ? 'selected' : ''; ?>>
+                                <?php echo $h($posName); ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+            </div>
+            <div class="sti-filter-foot">
+                <p class="sti-hint">Working staff are listed first.</p>
+                <div class="d-flex flex-wrap gap-2">
+                    <?php if ($hasActiveFilters): ?>
+                        <a href="<?php echo APP_URL; ?>/staff" class="btn btn-outline-secondary">Clear</a>
+                    <?php endif; ?>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-filter me-1"></i>Apply filters
+                    </button>
+                </div>
+            </div>
+        </form>
 
+        <?php if ($hasActiveFilters): ?>
+            <div class="sti-chips" aria-label="Active filters">
+                <?php if ($search !== ''): ?>
+                    <span class="sti-chip-filter">Search: <?php echo $h($search); ?></span>
+                <?php endif; ?>
+                <?php if ($status !== ''): ?>
+                    <span class="sti-chip-filter">Status: <?php echo $h($status); ?></span>
+                <?php endif; ?>
+                <?php if ($staffType !== ''): ?>
+                    <span class="sti-chip-filter">Type: <?php echo $h($staffType); ?></span>
+                <?php endif; ?>
+                <?php if ($departmentId !== '' && isset($departments[$departmentId])): ?>
+                    <span class="sti-chip-filter">Department: <?php echo $h($departments[$departmentId]); ?></span>
+                <?php endif; ?>
+                <?php if ($position !== '' && isset($positionOptions[$position])): ?>
+                    <span class="sti-chip-filter">Position: <?php echo $h($positionOptions[$position]); ?></span>
+                <?php endif; ?>
+            </div>
+        <?php endif; ?>
+    </div>
+
+    <div class="sti-panel">
         <?php if (!empty($staff)): ?>
             <div class="table-responsive">
                 <table class="sti-table">
@@ -350,6 +349,7 @@ $firstShown = ($currentPage - 1) * $perPage + 1;
                         <col class="c-finger">
                         <col class="c-dept">
                         <col class="c-pos">
+                        <col class="c-type">
                         <col class="c-status">
                         <?php if ($showActions): ?><col class="c-actions"><?php endif; ?>
                     </colgroup>
@@ -360,6 +360,7 @@ $firstShown = ($currentPage - 1) * $perPage + 1;
                             <th class="c-finger">Finger No</th>
                             <th class="c-dept">Department</th>
                             <th class="c-pos">Position</th>
+                            <th class="c-type">Type</th>
                             <th class="c-status">Status</th>
                             <?php if ($showActions): ?><th class="c-actions">Actions</th><?php endif; ?>
                         </tr>
@@ -372,6 +373,7 @@ $firstShown = ($currentPage - 1) * $perPage + 1;
                             $dept = trim((string) ($member['department_name'] ?? ''));
                             $posCode = trim((string) ($member['staff_position'] ?? ''));
                             $pos = $posCode !== '' ? (string) (($positionNames ?? [])[$posCode] ?? $posCode) : '';
+                            $typeLabel = trim((string) ($member['staff_type'] ?? ''));
                             ?>
                             <tr>
                                 <td class="c-no"><?php echo $firstShown + $i; ?></td>
@@ -389,7 +391,7 @@ $firstShown = ($currentPage - 1) * $perPage + 1;
                                 </td>
                                 <td class="c-dept" data-label="Department">
                                     <?php if ($dept !== ''): ?>
-                                        <span class="sti-chip" title="<?php echo $h($dept); ?>"><?php echo $h($dept); ?></span>
+                                        <span class="sti-tag" title="<?php echo $h($dept); ?>"><?php echo $h($dept); ?></span>
                                     <?php else: ?>
                                         <span class="sti-muted">—</span>
                                     <?php endif; ?>
@@ -400,6 +402,9 @@ $firstShown = ($currentPage - 1) * $perPage + 1;
                                     <?php else: ?>
                                         <span class="sti-muted">—</span>
                                     <?php endif; ?>
+                                </td>
+                                <td class="c-type" data-label="Type">
+                                    <?php echo $typeLabel !== '' ? $h($typeLabel) : '<span class="sti-muted">—</span>'; ?>
                                 </td>
                                 <td class="c-status" data-label="Status">
                                     <span class="sti-status <?php echo $isWorking ? 'is-working' : 'is-other'; ?>">
@@ -439,7 +444,13 @@ $firstShown = ($currentPage - 1) * $perPage + 1;
                             <?php if ($currentPage > 1): ?>
                                 <li class="page-item"><a class="page-link" href="<?php echo $h($pageUrl($currentPage - 1)); ?>">Prev</a></li>
                             <?php endif; ?>
-                            <?php for ($p = 1; $p <= $totalPages; $p++): ?>
+                            <?php
+                            $window = 7;
+                            $start = max(1, $currentPage - (int) floor($window / 2));
+                            $end = min($totalPages, $start + $window - 1);
+                            $start = max(1, $end - $window + 1);
+                            for ($p = $start; $p <= $end; $p++):
+                            ?>
                                 <li class="page-item <?php echo $p === $currentPage ? 'active' : ''; ?>">
                                     <a class="page-link" href="<?php echo $h($pageUrl($p)); ?>"><?php echo $p; ?></a>
                                 </li>
@@ -454,8 +465,10 @@ $firstShown = ($currentPage - 1) * $perPage + 1;
         <?php else: ?>
             <div class="sti-empty">
                 <i class="fas fa-user-tie"></i>
-                <p><?php echo $search !== '' ? 'No staff match that search.' : 'No staff members found.'; ?></p>
-                <?php if ($search === '' && $canManageStaff): ?>
+                <p><?php echo $hasActiveFilters ? 'No staff match these filters.' : 'No staff members found.'; ?></p>
+                <?php if ($hasActiveFilters): ?>
+                    <a href="<?php echo APP_URL; ?>/staff" class="btn btn-outline-secondary">Clear filters</a>
+                <?php elseif ($canManageStaff): ?>
                     <a href="<?php echo APP_URL; ?>/staff/create" class="btn btn-primary">
                         <i class="fas fa-plus me-1"></i>Add Staff
                     </a>

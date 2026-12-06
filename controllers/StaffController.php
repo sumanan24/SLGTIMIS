@@ -24,14 +24,45 @@ class StaffController extends Controller {
         // Get user's department if user is HOD, IN1, IN2, or IN3
         $userDepartmentId = $this->getUserDepartment();
         
-        $page = $this->get('page', 1);
-        $search = $this->get('search', '');
+        $page = max(1, (int) $this->get('page', 1));
+        $search = trim((string) $this->get('search', ''));
+        $status = trim((string) $this->get('status', ''));
+        $position = trim((string) $this->get('position', ''));
+        $staffType = trim((string) $this->get('staff_type', ''));
+        $filterDepartmentId = trim((string) $this->get('department_id', ''));
+        if (!in_array($status, ['Working', 'Terminated', 'Resigned', ''], true)) {
+            $status = '';
+        }
+
+        // Locked to own department for HOD / instructors — ignore other department picks.
+        if ($userDepartmentId) {
+            $filterDepartmentId = '';
+        }
+
+        $filters = [
+            'status' => $status,
+            'position' => $position,
+            'staff_type' => $staffType,
+            'department_id' => $filterDepartmentId,
+        ];
         
         // System administrator accounts (position ADM) are not listed here.
         $hiddenPositions = ['ADM'];
-        $staff = $staffModel->getStaffWithDepartment($page, 20, $search, $userDepartmentId ? $userDepartmentId : '', $hiddenPositions);
-        $total = $staffModel->getTotalStaff($search, $userDepartmentId ? $userDepartmentId : '', $hiddenPositions);
-        $totalPages = ceil($total / 20);
+        $staff = $staffModel->getStaffWithDepartment(
+            $page,
+            20,
+            $search,
+            $userDepartmentId ? $userDepartmentId : '',
+            $hiddenPositions,
+            $filters
+        );
+        $total = $staffModel->getTotalStaff(
+            $search,
+            $userDepartmentId ? $userDepartmentId : '',
+            $hiddenPositions,
+            $filters
+        );
+        $totalPages = max(1, (int) ceil($total / 20));
         
         require_once BASE_PATH . '/core/AccessControl.php';
         $uid = (int) $_SESSION['user_id'];
@@ -42,19 +73,42 @@ class StaffController extends Controller {
 
         // Position code => position name, so the list shows names instead of codes.
         $positionNames = [];
+        $positionOptions = [];
         foreach ($this->model('StaffRoleModel')->getAll() as $role) {
-            $positionNames[(string) $role['staff_position_type_id']] = (string) $role['staff_position_type_name'];
+            $code = (string) $role['staff_position_type_id'];
+            if ($code === 'ADM') {
+                continue;
+            }
+            $name = (string) $role['staff_position_type_name'];
+            $positionNames[$code] = $name;
+            $positionOptions[$code] = $name;
         }
+        asort($positionOptions, SORT_NATURAL | SORT_FLAG_CASE);
+
+        $departments = [];
+        if (!$userDepartmentId) {
+            foreach ($this->model('DepartmentModel')->getAll() as $dept) {
+                $departments[(string) $dept['department_id']] = (string) $dept['department_name'];
+            }
+            asort($departments, SORT_NATURAL | SORT_FLAG_CASE);
+        }
+
+        $staffTypes = ['Permanent', 'On Contract', 'Visiting Lecturer'];
         
         $data = [
             'title' => 'Staff',
             'page' => 'staff',
             'positionNames' => $positionNames,
+            'positionOptions' => $positionOptions,
+            'departments' => $departments,
+            'staffTypes' => $staffTypes,
             'staff' => $staff,
             'currentPage' => $page,
             'totalPages' => $totalPages,
             'total' => $total,
             'search' => $search,
+            'filters' => $filters,
+            'lockedDepartmentId' => $userDepartmentId ? (string) $userDepartmentId : '',
             'canManageStaff' => $canManageStaff,
             'canOpenPersonalFile' => $canOpenPersonalFile,
             'message' => $_SESSION['message'] ?? null,

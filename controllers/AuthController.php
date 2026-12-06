@@ -27,8 +27,8 @@ class AuthController extends Controller {
                 $this->redirect('student/dashboard');
             } elseif ($userModel->isHOD($_SESSION['user_id'])) {
                 $this->redirect('hod/dashboard');
-            } elseif ($userModel->isHRO($_SESSION['user_id'])) {
-                $this->redirect('attendance/staff-device');
+            } elseif ($userModel->usesStaffFocusedNav($_SESSION['user_id'])) {
+                $this->redirect('dashboard');
             } else {
                 $this->redirect('dashboard');
             }
@@ -167,8 +167,8 @@ class AuthController extends Controller {
                         header("Location: " . APP_URL . "/" . StudentPortalGuard::nextAfterPassword());
                     } elseif ($userModelCheck->isHOD($user['user_id'])) {
                         header("Location: " . APP_URL . "/hod/dashboard");
-                    } elseif ($userModelCheck->isHRO($user['user_id'])) {
-                        header("Location: " . APP_URL . "/attendance/staff-device");
+                    } elseif ($userModelCheck->usesStaffFocusedNav($user['user_id'])) {
+                        header("Location: " . APP_URL . "/dashboard");
                     } else {
                         header("Location: " . APP_URL . "/dashboard");
                     }

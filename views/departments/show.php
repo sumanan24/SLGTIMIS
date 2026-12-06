@@ -3,6 +3,10 @@ $h = static fn ($v): string => htmlspecialchars((string) ($v ?? ''), ENT_QUOTES,
 $isADM = !empty($isADM);
 $categories = DepartmentModel::categories();
 $headTypes = DepartmentModel::headTypes();
+$dutyRoles = DepartmentModel::staffRoles();
+$staffRolesGrouped = $staffRoles ?? [];
+$staffOptions = $staffOptions ?? [];
+$csrf = (string) ($csrf ?? '');
 
 $deptId = (string) ($department['department_id'] ?? '');
 $deptName = (string) ($department['department_name'] ?? '');
@@ -74,6 +78,33 @@ $initials = static function (string $name): string {
 .dv-badge.st-left, .dv-badge.st-resigned, .dv-badge.st-terminated { background: #fde8e8; color: #9b1c1c; }
 .dv-badge.st-ongoing { background: #e6f4ec; color: #1b6b43; }
 .dv-badge.st-ended { background: #f1f5f9; color: #64748b; }
+.dv-badge.role-admin { background: #e8f0fb; color: #0b4a8f; }
+.dv-badge.role-hr { background: #f3e8fb; color: #6b21a8; }
+.dv-badge.role-attendance { background: #fff4de; color: #92580a; }
+
+.dv-role-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.85rem; }
+.dv-role-card {
+    border: 1px solid var(--dv-border); border-radius: 0.65rem; background: #fff; overflow: hidden;
+}
+.dv-role-card-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 0.4rem;
+    padding: 0.65rem 0.8rem; border-bottom: 1px solid var(--dv-border); background: var(--dv-soft);
+}
+.dv-role-card-head h3 { margin: 0; font-size: 0.82rem; font-weight: 750; color: var(--dv-navy); }
+.dv-role-card-body { padding: 0.75rem 0.8rem; }
+.dv-role-person {
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 0.5rem;
+    padding: 0.45rem 0; border-bottom: 1px solid #eef2f7;
+}
+.dv-role-person:last-child { border-bottom: 0; padding-bottom: 0; }
+.dv-role-person:first-child { padding-top: 0; }
+.dv-role-name { font-size: 0.875rem; font-weight: 700; color: var(--dv-text); margin: 0; }
+.dv-role-meta { font-size: 0.75rem; color: var(--dv-muted); margin-top: 0.1rem; }
+.dv-role-form { margin-top: 0.7rem; padding-top: 0.7rem; border-top: 1px dashed var(--dv-border); }
+.dv-role-form .form-select, .dv-role-form .btn { min-height: 36px; font-size: 0.82rem; }
+@media (max-width: 991.98px) {
+    .dv-role-grid { grid-template-columns: 1fr; }
+}
 
 .dv-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.85rem; margin-bottom: 1.25rem; }
 .dv-stat {
@@ -325,6 +356,103 @@ a.dv-stat:hover { border-color: #94a3b8; box-shadow: 0 6px 18px rgba(15, 23, 42,
                 </div>
             </section>
         </div>
+
+        <?php if (!empty($isAdminDepartment)): ?>
+        <!-- Assign staff: Admin / HR / Attendance (Admin department only) -->
+        <div class="col-12">
+            <section class="dv-panel">
+                <div class="dv-panel-head">
+                    <h2 class="dv-panel-title"><i class="fas fa-user-check me-2"></i>Assign staff</h2>
+                    <span class="small text-muted">Admin · HR · Attendance</span>
+                </div>
+                <div class="dv-panel-body">
+                    <p class="mb-3" style="color:var(--dv-muted);font-size:0.84rem;margin:0">
+                        Admin department only. Assign from staff already in this department. One person can hold more than one role.
+                        <strong>Admin / HR</strong> can add, edit and delete staff.
+                        <strong>Attendance</strong> can download staff attendance reports and update leave, duty and programme records.
+                    </p>
+                    <div class="dv-role-grid">
+                        <?php foreach ($dutyRoles as $roleKey => $roleLabel): ?>
+                            <?php
+                                $assigned = $staffRolesGrouped[$roleKey] ?? [];
+                                $icons = [
+                                    'admin' => 'fa-user-shield',
+                                    'hr' => 'fa-people-group',
+                                    'attendance' => 'fa-calendar-check',
+                                ];
+                                $icon = $icons[$roleKey] ?? 'fa-user';
+                            ?>
+                            <div class="dv-role-card">
+                                <div class="dv-role-card-head">
+                                    <h3><i class="fas <?php echo $h($icon); ?> me-1"></i><?php echo $h($roleLabel); ?></h3>
+                                    <span class="dv-badge role-<?php echo $h($roleKey); ?>"><?php echo count($assigned); ?></span>
+                                </div>
+                                <div class="dv-role-card-body">
+                                    <?php if ($assigned === []): ?>
+                                        <p class="dv-empty">No <?php echo $h(strtolower($roleLabel)); ?> assigned.</p>
+                                    <?php else: ?>
+                                        <?php foreach ($assigned as $person): ?>
+                                            <div class="dv-role-person">
+                                                <div class="min-w-0">
+                                                    <p class="dv-role-name"><?php echo $h($person['staff_name'] !== '' && $person['staff_name'] !== null ? $person['staff_name'] : $person['staff_id']); ?></p>
+                                                    <div class="dv-role-meta">
+                                                        <span class="dv-chip"><?php echo $h($person['staff_id']); ?></span>
+                                                        <?php if (!empty($person['staff_position'])): ?>
+                                                            · <?php echo $h($person['staff_position']); ?>
+                                                        <?php endif; ?>
+                                                    </div>
+                                                </div>
+                                                <?php if ($isADM): ?>
+                                                    <form method="post" action="<?php echo APP_URL; ?>/departments/remove-staff-role" onsubmit="return confirm('Remove this <?php echo $h($roleLabel); ?> assignment?');">
+                                                        <input type="hidden" name="csrf" value="<?php echo $h($csrf); ?>">
+                                                        <input type="hidden" name="department_id" value="<?php echo $h($deptId); ?>">
+                                                        <input type="hidden" name="role_id" value="<?php echo (int) ($person['id'] ?? 0); ?>">
+                                                        <button type="submit" class="btn btn-sm btn-outline-danger" title="Remove">
+                                                            <i class="fas fa-times"></i>
+                                                        </button>
+                                                    </form>
+                                                <?php endif; ?>
+                                            </div>
+                                        <?php endforeach; ?>
+                                    <?php endif; ?>
+
+                                    <?php if ($isADM): ?>
+                                        <form class="dv-role-form" method="post" action="<?php echo APP_URL; ?>/departments/assign-staff-role">
+                                            <input type="hidden" name="csrf" value="<?php echo $h($csrf); ?>">
+                                            <input type="hidden" name="department_id" value="<?php echo $h($deptId); ?>">
+                                            <input type="hidden" name="role" value="<?php echo $h($roleKey); ?>">
+                                            <div class="d-flex flex-wrap gap-2">
+                                                <select class="form-select flex-grow-1" name="staff_id" required>
+                                                    <option value="">Select department staff…</option>
+                                                    <?php if ($staffOptions === []): ?>
+                                                        <option value="" disabled>No working staff in this department</option>
+                                                    <?php endif; ?>
+                                                    <?php foreach ($staffOptions as $opt): ?>
+                                                        <option value="<?php echo $h($opt['staff_id']); ?>">
+                                                            <?php
+                                                            $label = ($opt['staff_name'] ?? '') . ' (' . ($opt['staff_id'] ?? '') . ')';
+                                                            if (!empty($opt['staff_position'])) {
+                                                                $label .= ' · ' . $opt['staff_position'];
+                                                            }
+                                                            echo $h($label);
+                                                            ?>
+                                                        </option>
+                                                    <?php endforeach; ?>
+                                                </select>
+                                                <button type="submit" class="btn btn-sm btn-primary">
+                                                    <i class="fas fa-plus me-1"></i>Assign
+                                                </button>
+                                            </div>
+                                        </form>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
+            </section>
+        </div>
+        <?php endif; ?>
 
         <!-- Staff -->
         <div class="col-12 col-xl-6">

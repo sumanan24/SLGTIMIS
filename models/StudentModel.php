@@ -122,7 +122,10 @@ class StudentModel extends Model {
             [$from, $to] = [$to, $from];
         }
         $sql = "(SELECT MAX(se_reg.`student_enroll_date`) FROM `student_enroll` se_reg WHERE se_reg.`student_id` = s.`student_id`";
-        if (!empty($filters['current_enrollment'])) {
+        $enrollStatus = trim((string) ($filters['enroll_status'] ?? ''));
+        if ($enrollStatus === 'Following' || $enrollStatus === 'Internship') {
+            $sql .= " AND se_reg.`student_enroll_status` = '" . $enrollStatus . "'";
+        } elseif (!empty($filters['current_enrollment'])) {
             $sql .= " AND se_reg.`student_enroll_status` IN ('Following', 'Internship')";
         }
         if ($from !== '') {
@@ -172,7 +175,7 @@ class StudentModel extends Model {
             || $this->normalizeFilterDate($filters['registered_to'] ?? '') !== '';
 
         // Join with student_enroll if filtering by course, academic_year, course_mode, group, registration date, or current enrolment
-        if ($currentEnrollment || $hasRegistrationDate || !empty($filters['course_id']) || !empty($filters['academic_year']) || !empty($filters['course_mode']) || !empty($filters['group_id'])) {
+        if ($currentEnrollment || $hasRegistrationDate || !empty($filters['course_id']) || !empty($filters['academic_year']) || !empty($filters['course_mode']) || !empty($filters['group_id']) || in_array(trim((string) ($filters['enroll_status'] ?? '')), ['Following', 'Internship'], true)) {
             $joins[] = "LEFT JOIN `student_enroll` se ON s.student_id = se.student_id";
         }
         
@@ -277,7 +280,16 @@ class StudentModel extends Model {
         }
 
         // Same students the dashboard counts: Following and Internship only.
-        if ($currentEnrollment) {
+        // enroll_status narrows that to one of the two when a dashboard link asks for it.
+        $enrollStatus = trim((string) ($filters['enroll_status'] ?? ''));
+        if ($enrollStatus !== 'Following' && $enrollStatus !== 'Internship') {
+            $enrollStatus = '';
+        }
+        if ($enrollStatus !== '') {
+            $conditions[] = "se.student_enroll_status = ?";
+            $params[] = $enrollStatus;
+            $types .= 's';
+        } elseif ($currentEnrollment) {
             $conditions[] = "se.student_enroll_status IN ('Following', 'Internship')";
         }
 
@@ -467,9 +479,17 @@ class StudentModel extends Model {
         $params = [];
         $types = '';
         
-        // Same population as the dashboard total: Following + Internship.
+        // Same population as the dashboard total: Following + Internship,
+        // or one of those statuses when enroll_status is set.
         $joins[] = "INNER JOIN `student_enroll` se ON s.student_id = se.student_id";
-        $conditions[] = "se.student_enroll_status IN ('Following', 'Internship')";
+        $enrollStatus = trim((string) ($filters['enroll_status'] ?? ''));
+        if ($enrollStatus === 'Following' || $enrollStatus === 'Internship') {
+            $conditions[] = "se.student_enroll_status = ?";
+            $params[] = $enrollStatus;
+            $types .= 's';
+        } else {
+            $conditions[] = "se.student_enroll_status IN ('Following', 'Internship')";
+        }
         
         $nvqLevels = self::normalizeNvqLevelFilters($filters['nvq_levels'] ?? ($filters['nvq_level'] ?? []));
         $provinces = self::normalizeProvinceFilters($filters['provinces'] ?? ($filters['province'] ?? []));

@@ -108,6 +108,217 @@ class DepartmentModel extends Model {
         ];
     }
 
+    /** Department duty roles: Admin, HR, Attendance. */
+    public const ROLE_ADMIN = 'admin';
+    public const ROLE_HR = 'hr';
+    public const ROLE_ATTENDANCE = 'attendance';
+
+    /**
+     * @return array<string, string> role key => label
+     */
+    public static function staffRoles(): array {
+        return [
+            self::ROLE_ADMIN => 'Admin',
+            self::ROLE_HR => 'HR',
+            self::ROLE_ATTENDANCE => 'Attendance',
+        ];
+    }
+
+    private function ensureStaffRoleTable(): void {
+        static $done = false;
+        if ($done) {
+            return;
+        }
+        $done = true;
+        try {
+            $sql = "CREATE TABLE IF NOT EXISTS `department_staff_role` (
+                `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+                `department_id` VARCHAR(6) NOT NULL,
+                `staff_id` VARCHAR(64) NOT NULL,
+                `staff_name` VARCHAR(100) NULL DEFAULT NULL,
+                `role` VARCHAR(20) NOT NULL,
+                `assigned_by` VARCHAR(100) NULL DEFAULT NULL,
+                `assigned_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY (`id`),
+                UNIQUE KEY `uq_dept_staff_role` (`department_id`, `staff_id`, `role`),
+                KEY `idx_dept_staff_role_dept` (`department_id`, `role`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
+            if (!$this->db->getConnection()->query($sql)) {
+                error_log('DepartmentModel::ensureStaffRoleTable failed: ' . $this->db->getConnection()->error);
+            }
+        } catch (Throwable $e) {
+            error_log('DepartmentModel::ensureStaffRoleTable: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Assigned Admin / HR / Attendance staff for a department, grouped by role.
+     *
+     * @return array<string, list<array<string, mixed>>>
+     */
+    public function getStaffRoles(string $departmentId): array {
+        $this->ensureStaffRoleTable();
+        $grouped = [];
+        foreach (array_keys(self::staffRoles()) as $role) {
+            $grouped[$role] = [];
+        }
+        // Avoid joining staff here: collation can differ and blank the whole list.
+        // staff_name is stored on assign; enrich position in a second safe lookup.
+        $rows = $this->fetchRows(
+            "SELECT `id`, `department_id`, `staff_id`, `staff_name`, `role`, `assigned_by`, `assigned_at`
+             FROM `department_staff_role`
+             WHERE `department_id` = ?
+             ORDER BY FIELD(`role`, 'admin', 'hr', 'attendance'), `staff_name` ASC, `id` ASC",
+            's',
+            [$departmentId]
+        );
+        foreach ($rows as $row) {
+            $role = (string) ($row['role'] ?? '');
+            if (!isset($grouped[$role])) {
+                $grouped[$role] = [];
+            }
+            $staffId = (string) ($row['staff_id'] ?? '');
+            if ($staffId !== '') {
+                $extra = $this->fetchRows(
+                    "SELECT `staff_position`, `staff_type`, `staff_status`, `staff_email`, `staff_name`
+                     FROM `staff` WHERE `staff_id` = ? LIMIT 1",
+                    's',
+                    [$staffId]
+                );
+                if ($extra !== []) {
+                    $row['staff_position'] = $extra[0]['staff_position'] ?? null;
+                    $row['staff_type'] = $extra[0]['staff_type'] ?? null;
+                    $row['staff_status'] = $extra[0]['staff_status'] ?? null;
+                    $row['staff_email'] = $extra[0]['staff_email'] ?? null;
+                    if (trim((string) ($row['staff_name'] ?? '')) === '' && !empty($extra[0]['staff_name'])) {
+                        $row['staff_name'] = $extra[0]['staff_name'];
+                    }
+                }
+            }
+            $grouped[$role][] = $row;
+        }
+        return $grouped;
+    }
+
+    public function assignStaffRole(string $departmentId, string $staffId, string $role, string $assignedBy, &$sqlError = null): bool {
+        $this->ensureStaffRoleTable();
+        if (!isset(self::staffRoles()[$role])) {
+            $sqlError = 'Invalid role.';
+            return false;
+        }
+        $name = '';
+        $stmt = $this->db->prepare("SELECT `staff_name` FROM `staff` WHERE `staff_id` = ? LIMIT 1");
+        if ($stmt) {
+            $stmt->bind_param('s', $staffId);
+            $stmt->execute();
+            $res = $stmt->get_result();
+            $name = ($res && ($r = $res->fetch_assoc())) ? (string) $r['staff_name'] : '';
+            $stmt->close();
+        }
+        $ins = $this->db->prepare(
+            "INSERT INTO `department_staff_role` (`department_id`, `staff_id`, `staff_name`, `role`, `assigned_by`)
+             VALUES (?, ?, ?, ?, ?)
+             ON DUPLICATE KEY UPDATE `staff_name` = VALUES(`staff_name`), `assigned_by` = VALUES(`assigned_by`), `assigned_at` = CURRENT_TIMESTAMP"
+        );
+        if (!$ins) {
+            $sqlError = $this->db->getConnection()->error;
+            return false;
+        }
+        $ins->bind_param('sssss', $departmentId, $staffId, $name, $role, $assignedBy);
+        $ok = $ins->execute();
+        if (!$ok) {
+            $sqlError = $ins->error;
+        }
+        $ins->close();
+        return $ok;
+    }
+
+    /** Duty roles (Admin / HR / Attendance) are only used on Admin departments. */
+    public function isAdminDepartment(string $departmentId): bool {
+        if ($departmentId === '') {
+            return false;
+        }
+        // Known Admin department code
+        if (strtoupper($departmentId) === 'ADM') {
+            return true;
+        }
+        $rows = $this->fetchRows(
+            "SELECT `department_id`, `department_category` FROM `{$this->table}` WHERE `department_id` = ? LIMIT 1",
+            's',
+            [$departmentId]
+        );
+        if ($rows === []) {
+            return false;
+        }
+        return self::normalizeCategory($rows[0]['department_category'] ?? '') === self::CATEGORY_ADMIN;
+    }
+
+    /**
+     * Whether this staff member holds a duty role on an Admin department.
+     */
+    public function staffHasRole(string $staffId, string $role): bool {
+        $this->ensureStaffRoleTable();
+        if ($staffId === '' || !isset(self::staffRoles()[$role])) {
+            return false;
+        }
+        // Role table only first (avoids collation issues on joins).
+        $rows = $this->fetchRows(
+            "SELECT `id`, `department_id` FROM `department_staff_role`
+             WHERE `staff_id` = ? AND `role` = ?",
+            'ss',
+            [$staffId, $role]
+        );
+        foreach ($rows as $row) {
+            if ($this->isAdminDepartment((string) ($row['department_id'] ?? ''))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * All duty roles held by this staff member across departments.
+     *
+     * @return list<string>
+     */
+    public function getRolesForStaff(string $staffId): array {
+        $this->ensureStaffRoleTable();
+        if ($staffId === '') {
+            return [];
+        }
+        $rows = $this->fetchRows(
+            "SELECT DISTINCT `role` FROM `department_staff_role` WHERE `staff_id` = ?",
+            's',
+            [$staffId]
+        );
+        $out = [];
+        foreach ($rows as $row) {
+            $role = (string) ($row['role'] ?? '');
+            if (isset(self::staffRoles()[$role])) {
+                $out[] = $role;
+            }
+        }
+        return $out;
+    }
+
+    public function removeStaffRole(int $id, string $departmentId, &$sqlError = null): bool {
+        $this->ensureStaffRoleTable();
+        $stmt = $this->db->prepare(
+            "DELETE FROM `department_staff_role` WHERE `id` = ? AND `department_id` = ? LIMIT 1"
+        );
+        if (!$stmt) {
+            $sqlError = $this->db->getConnection()->error;
+            return false;
+        }
+        $stmt->bind_param('is', $id, $departmentId);
+        $ok = $stmt->execute();
+        if (!$ok) {
+            $sqlError = $stmt->error;
+        }
+        $stmt->close();
+        return $ok;
+    }
+
     /**
      * Adds head-of-department columns (one responsible person per department).
      */
@@ -158,7 +369,25 @@ class DepartmentModel extends Model {
      *
      * @return list<array<string, mixed>>
      */
-    public function getAssignableStaff(): array {
+    /**
+     * Working staff available for assignment.
+     * Pass $departmentId to limit the list to staff already in that department.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function getAssignableStaff(string $departmentId = ''): array {
+        if ($departmentId !== '') {
+            return $this->fetchRows(
+                "SELECT s.`staff_id`, s.`staff_name`, s.`staff_position`, s.`staff_type`,
+                        s.`department_id`, d.`department_name`
+                 FROM `staff` s
+                 LEFT JOIN `{$this->table}` d ON d.`department_id` = s.`department_id`
+                 WHERE s.`staff_status` = 'Working' AND s.`department_id` = ?
+                 ORDER BY s.`staff_name` ASC, s.`staff_id` ASC",
+                's',
+                [$departmentId]
+            );
+        }
         $sql = "SELECT s.`staff_id`, s.`staff_name`, s.`staff_position`, s.`staff_type`,
                        s.`department_id`, d.`department_name`
                 FROM `staff` s

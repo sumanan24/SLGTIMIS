@@ -155,6 +155,142 @@ class DepartmentController extends Controller {
         $this->redirect('departments');
     }
 
+    /**
+     * Assign a department duty role: Admin, HR, or Attendance.
+     */
+    public function assignStaffRole() {
+        if (!isset($_SESSION['user_id'])) {
+            $this->redirect('login');
+            return;
+        }
+        if (!$this->requireModule('departments', 'edit')) {
+            return;
+        }
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !$this->validCsrf()) {
+            $_SESSION['error'] = 'Invalid request. Please try again.';
+            $this->redirect('departments');
+            return;
+        }
+
+        $departmentModel = $this->model('DepartmentModel');
+        $departmentId = trim((string) $this->post('department_id', ''));
+        $staffId = trim((string) $this->post('staff_id', ''));
+        $role = strtolower(trim((string) $this->post('role', '')));
+        $back = 'departments/view?id=' . rawurlencode($departmentId);
+
+        $department = $departmentId !== '' ? $departmentModel->getById($departmentId) : null;
+        if (!$department) {
+            $_SESSION['error'] = 'Department not found.';
+            $this->redirect('departments');
+            return;
+        }
+        if (!$departmentModel->isAdminDepartment($departmentId)) {
+            $_SESSION['error'] = 'Admin, HR and Attendance can only be assigned on the Admin department.';
+            $this->redirect($back);
+            return;
+        }
+        if ($staffId === '') {
+            $_SESSION['error'] = 'Select the staff member to assign.';
+            $this->redirect($back);
+            return;
+        }
+        if (!isset(DepartmentModel::staffRoles()[$role])) {
+            $_SESSION['error'] = 'Select Admin, HR or Attendance.';
+            $this->redirect($back);
+            return;
+        }
+
+        $staff = $this->model('StaffModel')->find($staffId);
+        if (!$staff || ($staff['staff_status'] ?? '') !== 'Working') {
+            $_SESSION['error'] = 'Only working staff members can be assigned.';
+            $this->redirect($back);
+            return;
+        }
+        if ((string) ($staff['department_id'] ?? '') !== $departmentId) {
+            $_SESSION['error'] = 'Select staff who already belong to this department.';
+            $this->redirect($back);
+            return;
+        }
+
+        $sqlError = null;
+        $ok = $departmentModel->assignStaffRole(
+            $departmentId,
+            $staffId,
+            $role,
+            (string) ($_SESSION['user_name'] ?? $_SESSION['user_id']),
+            $sqlError
+        );
+
+        if ($ok) {
+            $label = DepartmentModel::staffRoles()[$role];
+            $this->logActivity(
+                'UPDATE',
+                'department',
+                $departmentId,
+                "Department {$label} assigned: " . ($staff['staff_name'] ?? $staffId) . " for {$department['department_name']}",
+                null,
+                ['staff_id' => $staffId, 'role' => $role]
+            );
+            $_SESSION['message'] = ($staff['staff_name'] ?? $staffId) . " assigned as {$label} for {$department['department_name']}.";
+        } else {
+            error_log('DepartmentController::assignStaffRole: ' . $sqlError);
+            $_SESSION['error'] = 'Failed to assign staff role.';
+        }
+        $this->redirect($back);
+    }
+
+    /**
+     * Remove a department duty role assignment.
+     */
+    public function removeStaffRole() {
+        if (!isset($_SESSION['user_id'])) {
+            $this->redirect('login');
+            return;
+        }
+        if (!$this->requireModule('departments', 'edit')) {
+            return;
+        }
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !$this->validCsrf()) {
+            $_SESSION['error'] = 'Invalid request. Please try again.';
+            $this->redirect('departments');
+            return;
+        }
+
+        $departmentModel = $this->model('DepartmentModel');
+        $departmentId = trim((string) $this->post('department_id', ''));
+        $roleId = (int) $this->post('role_id', 0);
+        $back = $departmentId !== '' ? 'departments/view?id=' . rawurlencode($departmentId) : 'departments';
+
+        $department = $departmentId !== '' ? $departmentModel->getById($departmentId) : null;
+        if (!$department || $roleId < 1) {
+            $_SESSION['error'] = 'Assignment not found.';
+            $this->redirect($back);
+            return;
+        }
+        if (!$departmentModel->isAdminDepartment($departmentId)) {
+            $_SESSION['error'] = 'Admin, HR and Attendance can only be managed on the Admin department.';
+            $this->redirect($back);
+            return;
+        }
+
+        $sqlError = null;
+        if ($departmentModel->removeStaffRole($roleId, $departmentId, $sqlError)) {
+            $this->logActivity(
+                'UPDATE',
+                'department',
+                $departmentId,
+                "Department staff role removed for {$department['department_name']}",
+                ['role_id' => $roleId],
+                null
+            );
+            $_SESSION['message'] = 'Staff role removed.';
+        } else {
+            error_log('DepartmentController::removeStaffRole: ' . $sqlError);
+            $_SESSION['error'] = 'Failed to remove staff role.';
+        }
+        $this->redirect($back);
+    }
+
     private function validCsrf(): bool {
         $sent = (string) $this->post('csrf', '');
         $known = (string) ($_SESSION['dept_csrf'] ?? '');
@@ -281,6 +417,11 @@ class DepartmentController extends Controller {
         $deptId = (string) $department['department_id'];
         $headId = (string) ($department['head_staff_id'] ?? '');
 
+        $isAdminDepartment = $departmentModel->isAdminDepartment($deptId);
+        if ($isAdminDepartment && empty($_SESSION['dept_csrf'])) {
+            $_SESSION['dept_csrf'] = bin2hex(random_bytes(16));
+        }
+
         $activity = [];
         try {
             $activity = $this->model('ActivityLogModel')->getActivityLogs(
@@ -297,6 +438,10 @@ class DepartmentController extends Controller {
             'page' => 'departments',
             'department' => $department,
             'isADM' => $isADM,
+            'isAdminDepartment' => $isAdminDepartment,
+            'csrf' => $isAdminDepartment ? (string) ($_SESSION['dept_csrf'] ?? '') : '',
+            'staffOptions' => ($isADM && $isAdminDepartment) ? $departmentModel->getAssignableStaff($deptId) : [],
+            'staffRoles' => $isAdminDepartment ? $departmentModel->getStaffRoles($deptId) : [],
             'headContact' => $headId !== '' ? $departmentModel->getStaffContact($headId) : null,
             'headHistory' => $departmentModel->getHeadHistory($deptId, 6),
             'roleHeads' => $departmentModel->getRoleBasedHeads($deptId),

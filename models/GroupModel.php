@@ -612,6 +612,56 @@ class GroupModel extends Model {
     }
 
     /**
+     * Active groups for the student-list filter, grouped later by department.
+     * Course and department narrow the list when those filters are set.
+     *
+     * @return list<array{id: int, name: string, course_name: string, department_name: string}>
+     */
+    public function listForStudentFilter(string $academicYear, string $departmentId = '', string $courseId = ''): array {
+        $academicYear = trim($academicYear);
+        if (!preg_match('/^\d{4}\/\d{4}$/', $academicYear)) {
+            return [];
+        }
+        $sql = "SELECT g.id, g.name, c.course_name, d.department_name
+                FROM `{$this->table}` g
+                LEFT JOIN `course` c ON g.course_id = c.course_id
+                LEFT JOIN `department` d ON c.department_id = d.department_id
+                WHERE g.status = 'active' AND g.academic_year = ?";
+        $types = 's';
+        $params = [$academicYear];
+        $departmentId = trim($departmentId);
+        $courseId = trim($courseId);
+        if ($departmentId !== '') {
+            $sql .= " AND c.department_id = ?";
+            $types .= 's';
+            $params[] = $departmentId;
+        }
+        if ($courseId !== '') {
+            $sql .= " AND g.course_id = ?";
+            $types .= 's';
+            $params[] = $courseId;
+        }
+        $sql .= " ORDER BY d.department_name ASC, c.course_name ASC, g.name ASC";
+        $stmt = $this->db->prepare($sql);
+        if (!$stmt) {
+            return [];
+        }
+        $stmt->bind_param($types, ...$params);
+        $stmt->execute();
+        $result = $stmt->get_result();
+        $data = [];
+        while ($result && ($row = $result->fetch_assoc())) {
+            $data[] = [
+                'id' => (int) $row['id'],
+                'name' => (string) $row['name'],
+                'course_name' => (string) ($row['course_name'] ?? ''),
+                'department_name' => (string) ($row['department_name'] ?? ''),
+            ];
+        }
+        return $data;
+    }
+
+    /**
      * Get groups by course and academic year
      */
     public function getGroupsByCourseAndYear($courseId, $academicYear) {

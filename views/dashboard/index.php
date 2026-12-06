@@ -154,42 +154,86 @@ $navItems[] = ['sec-analytics', 'fa-table', 'Breakdown'];
     .dash-page .tone-cyan   { --tone: var(--cyan);   --tone-soft: var(--cyan-soft); }
     .dash-page .tone-indigo { --tone: var(--indigo); --tone-soft: var(--indigo-soft); }
 
-    /* ---------- Hero ---------- */
+    /* ---------- Hero (SLGTI navy) ---------- */
     .dh-hero {
         position: relative;
         overflow: hidden;
         color: #fff;
-        border-radius: 20px;
-        padding: 1.5rem 1.75rem;
+        border-radius: 14px;
+        padding: 1.35rem 1.5rem;
         margin-bottom: 1rem;
-        background: linear-gradient(120deg, #0b2545 0%, #1d4ed8 55%, #7c3aed 100%);
-        box-shadow: 0 10px 30px rgba(29, 78, 216, 0.25);
+        background: linear-gradient(135deg, #001f3f 0%, #003366 100%);
+        box-shadow: 0 8px 22px rgba(0, 31, 63, 0.18);
     }
-    .dh-hero::before, .dh-hero::after { content: ""; position: absolute; border-radius: 50%; background: rgba(255, 255, 255, 0.08); pointer-events: none; }
-    .dh-hero::before { width: 280px; height: 280px; right: -70px; top: -110px; }
-    .dh-hero::after { width: 200px; height: 200px; right: 180px; bottom: -120px; background: rgba(255, 255, 255, 0.06); }
     .dh-hero-top { position: relative; z-index: 1; display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; }
-    .dh-hero h1 { font-size: 1.55rem; font-weight: 800; margin: 0 0 0.3rem; line-height: 1.25; }
-    .dh-hero p { margin: 0; color: #dbe7ff; font-size: 0.95rem; }
-    .dh-chips { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.85rem; }
+    .dh-hero h1 { font-size: 1.45rem; font-weight: 750; margin: 0 0 0.3rem; line-height: 1.25; letter-spacing: -0.02em; }
+    .dh-hero p { margin: 0; color: rgba(255, 255, 255, 0.78); font-size: 0.92rem; }
+    .dh-chips { display: flex; gap: 0.45rem; flex-wrap: wrap; margin-top: 0.8rem; }
     .dh-chip {
         display: inline-flex; align-items: center; gap: 0.4rem;
-        background: rgba(255, 255, 255, 0.14); border: 1px solid rgba(255, 255, 255, 0.2);
-        border-radius: 999px; padding: 0.3rem 0.8rem; font-size: 0.8rem; font-weight: 600;
+        background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.2);
+        border-radius: 999px; padding: 0.28rem 0.75rem; font-size: 0.78rem; font-weight: 600;
     }
-    .dh-actions { position: relative; z-index: 1; display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 1.1rem; }
+    .dh-actions { position: relative; z-index: 1; display: flex; gap: 0.45rem; flex-wrap: wrap; margin-top: 1rem; }
     .dh-action {
-        display: inline-flex; align-items: center; gap: 0.5rem;
-        background: #fff; color: #1e3a8a; text-decoration: none;
-        border-radius: 12px; padding: 0.55rem 1rem; font-size: 0.875rem; font-weight: 700;
-        min-height: 42px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
-        transition: transform .15s ease, box-shadow .15s ease;
+        display: inline-flex; align-items: center; gap: 0.45rem;
+        background: #fff; color: #001f3f; text-decoration: none;
+        border-radius: 8px; padding: 0.5rem 0.95rem; font-size: 0.84rem; font-weight: 700;
+        min-height: 40px;
+        transition: filter .15s ease;
     }
-    .dh-action i { color: var(--blue); }
-    .dh-action:hover { color: #1e3a8a; transform: translateY(-2px); box-shadow: 0 6px 16px rgba(0, 0, 0, 0.18); }
-    .dh-action.alt { background: rgba(255, 255, 255, 0.16); color: #fff; box-shadow: none; border: 1px solid rgba(255, 255, 255, 0.28); }
+    .dh-action i { color: #003366; }
+    .dh-action:hover { color: #001f3f; filter: brightness(0.97); }
+    .dh-action.alt { background: rgba(255, 255, 255, 0.12); color: #fff; border: 1px solid rgba(255, 255, 255, 0.25); }
     .dh-action.alt i { color: #fff; }
-    .dh-action.alt:hover { background: rgba(255, 255, 255, 0.26); color: #fff; }
+    .dh-action.alt:hover { background: rgba(255, 255, 255, 0.2); color: #fff; }
+
+    /* Following: two mode cards only */
+    .dh-follow-block {
+        margin-bottom: 0.85rem;
+        padding: 1rem 1.05rem 1.05rem;
+        border: 1px solid #bbf7d0;
+        border-radius: 12px;
+        background: linear-gradient(180deg, #ecfdf3, #fff 70%);
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+    }
+    .dh-follow-head {
+        display: flex; align-items: baseline; justify-content: space-between;
+        gap: 0.75rem; flex-wrap: wrap; margin-bottom: 0.75rem;
+    }
+    .dh-follow-head h2 {
+        margin: 0; font-size: 0.95rem; font-weight: 800; color: #15803d;
+        letter-spacing: 0.02em; text-transform: uppercase;
+    }
+    .dh-follow-head span { color: var(--muted); font-size: 0.82rem; }
+    .dh-follow-head strong { color: #001f3f; font-weight: 750; }
+    .dh-mode-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0.7rem; }
+    .dh-mode-card {
+        display: block; padding: 0.95rem 1rem; border-radius: 10px;
+        border: 1px solid var(--line); background: #fff; text-decoration: none; color: inherit;
+        transition: border-color .15s ease, box-shadow .15s ease;
+    }
+    a.dh-mode-card:hover { border-color: #93b4e0; box-shadow: 0 6px 16px rgba(15, 23, 42, 0.08); color: inherit; }
+    .dh-mode-card small {
+        display: block; color: var(--muted); font-size: 0.78rem; font-weight: 750;
+        letter-spacing: 0.04em; text-transform: uppercase;
+    }
+    .dh-mode-card b {
+        display: block; margin-top: 0.35rem; font-size: 2rem; font-weight: 800;
+        line-height: 1.1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: #001f3f;
+    }
+    .dh-status-row {
+        display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.85rem;
+    }
+    .dh-status-pill {
+        display: inline-flex; align-items: center; gap: 0.45rem;
+        padding: 0.45rem 0.8rem; border-radius: 999px; border: 1px solid var(--line);
+        background: #fff; text-decoration: none; color: var(--ink); font-size: 0.82rem; font-weight: 650;
+    }
+    a.dh-status-pill:hover { border-color: #93b4e0; background: #f5f8fd; color: inherit; }
+    .dh-status-pill.is-intern { border-color: #fed7aa; background: #fff7ed; }
+    .dh-status-pill.is-done { border-color: #99f6e4; background: #f0fdfa; }
+    .dh-status-pill strong { font-variant-numeric: tabular-nums; color: #001f3f; }
 
     .dash-alert { margin-bottom: 1rem; border-radius: 12px; }
 
@@ -232,7 +276,7 @@ $navItems[] = ['sec-analytics', 'fa-table', 'Breakdown'];
         transition: background .15s ease, color .15s ease;
     }
     .dh-nav a:hover { background: var(--bg-soft); color: var(--ink); }
-    .dh-nav a.active { background: var(--blue); color: #fff; }
+    .dh-nav a.active { background: #001f3f; color: #fff; }
 
     /* ---------- Sections & cards ---------- */
     .dh-section { margin-bottom: 1.75rem; scroll-margin-top: 4.5rem; }
@@ -302,7 +346,7 @@ $navItems[] = ['sec-analytics', 'fa-table', 'Breakdown'];
     .dh-toggle:disabled { color: var(--muted); font-weight: 600; }
     .dh-toggle:disabled::before { background: var(--slate-soft); color: #94a3b8; }
     .dh-bar { height: 8px; background: var(--slate-soft); border-radius: 4px; overflow: hidden; min-width: 90px; }
-    .dh-bar > span { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, #2563eb, #7c3aed); }
+    .dh-bar > span { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, #001f3f, #003d7a); }
     .dh-detail { background: var(--bg-soft); padding: 0.85rem 1rem 1rem 2.4rem; }
     .dh-detail .dh-table-wrap { background: #fff; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
     .dh-dept td { background: #eef3ff !important; color: #1e3a8a; font-weight: 800; }
@@ -357,7 +401,7 @@ $navItems[] = ['sec-analytics', 'fa-table', 'Breakdown'];
         border-bottom: 3px solid transparent; margin-bottom: -1px; border-radius: 8px 8px 0 0;
     }
     .dh-tabs button:hover { color: var(--ink); background: var(--bg-soft); }
-    .dh-tabs button.active { color: var(--violet); border-bottom-color: var(--violet); }
+    .dh-tabs button.active { color: #001f3f; border-bottom-color: #001f3f; }
 
     /* ---------- Collapsible blocks ---------- */
     .dh-details > summary {
@@ -372,16 +416,18 @@ $navItems[] = ['sec-analytics', 'fa-table', 'Breakdown'];
     /* ---------- Responsive ---------- */
     @media (max-width: 1100px) {
         .dh-kpis, .dh-kpis.cols-3, .dh-kpis.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .dh-mode-pair { grid-template-columns: 1fr; }
         .dh-grid-2, .dh-grid-2.wide-left, .dh-grid-2.wide-right { grid-template-columns: 1fr; }
         .dh-hostel-layout { grid-template-columns: 1fr; }
         .dh-ring-card { display: grid; grid-template-columns: auto 1fr; gap: 1rem; align-items: center; text-align: left; }
         .dh-ring { margin: 0; }
     }
     @media (max-width: 767.98px) {
-        .dh-hero { padding: 1.15rem 1.05rem; border-radius: 16px; }
-        .dh-hero h1 { font-size: 1.3rem; }
+        .dh-hero { padding: 1.1rem 1rem; border-radius: 12px; }
+        .dh-hero h1 { font-size: 1.25rem; }
         .dh-actions { display: grid; grid-template-columns: 1fr 1fr; }
         .dh-action { justify-content: center; }
+        .dh-mode-pair { grid-template-columns: 1fr; }
         .dh-kpis, .dh-kpis.cols-3, .dh-kpis.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
         .dh-kpi { flex-direction: column; align-items: flex-start; gap: 0.5rem; padding: 0.85rem; }
         .dh-kpi strong { font-size: 1.5rem; }
@@ -412,8 +458,8 @@ $navItems[] = ['sec-analytics', 'fa-table', 'Breakdown'];
     <header class="dh-hero">
         <div class="dh-hero-top">
             <div>
-                <h1><?php echo $h($greeting); ?>, <?php echo $h($firstName); ?> 👋</h1>
-                <p>Here is what is happening across SLGTI today.</p>
+                <h1><?php echo $h($greeting); ?>, <?php echo $h($firstName); ?></h1>
+                <p>Institute overview · Following, Internship and Completed</p>
                 <div class="dh-chips">
                     <span class="dh-chip"><i class="far fa-calendar"></i> <?php echo $h($now->format('l, d F Y')); ?></span>
                     <span class="dh-chip"><i class="fas fa-layer-group"></i> All academic years</span>
@@ -438,7 +484,55 @@ $navItems[] = ['sec-analytics', 'fa-table', 'Breakdown'];
         </nav>
     </header>
 
-    <?php /* ================= KPI cards ================= */ ?>
+    <?php /* ================= Following: Full time + Part time ================= */ ?>
+    <?php
+    $stuLink = function (array $extra) {
+        return APP_URL . '/students?' . http_build_query(array_merge(['status' => 'Active'], $extra));
+    };
+    $followMode = $studyModeTotals['Following'] ?? ['full_time' => 0, 'part_time' => 0, 'total' => 0];
+    $internTotal = (int) (($studyModeTotals['Internship']['total'] ?? null) ?? ($enrollStatusCounts['Internship'] ?? 0));
+    $doneTotal = (int) (($studyModeTotals['Completed']['total'] ?? null) ?? ($enrollStatusCounts['Completed'] ?? 0));
+    ?>
+    <section class="dh-follow-block" aria-label="Following students">
+        <div class="dh-follow-head">
+            <h2>Following</h2>
+            <span>Total <strong><?php echo $n($followMode['total'] ?? 0); ?></strong> · in class now</span>
+        </div>
+        <div class="dh-mode-pair">
+            <?php if ($canViewStudents): ?>
+                <a class="dh-mode-card" href="<?php echo $h($stuLink(['enroll_status' => 'Following', 'course_mode' => 'Full'])); ?>">
+                    <small>Full time</small>
+                    <b><?php echo $n($followMode['full_time'] ?? 0); ?></b>
+                </a>
+                <a class="dh-mode-card" href="<?php echo $h($stuLink(['enroll_status' => 'Following', 'course_mode' => 'Part'])); ?>">
+                    <small>Part time</small>
+                    <b><?php echo $n($followMode['part_time'] ?? 0); ?></b>
+                </a>
+            <?php else: ?>
+                <div class="dh-mode-card">
+                    <small>Full time</small>
+                    <b><?php echo $n($followMode['full_time'] ?? 0); ?></b>
+                </div>
+                <div class="dh-mode-card">
+                    <small>Part time</small>
+                    <b><?php echo $n($followMode['part_time'] ?? 0); ?></b>
+                </div>
+            <?php endif; ?>
+        </div>
+    </section>
+
+    <div class="dh-status-row" aria-label="Other student counts">
+        <?php if ($canViewStudents): ?>
+            <a class="dh-status-pill is-intern" href="<?php echo $h($stuLink(['enroll_status' => 'Internship'])); ?>">
+                Internship <strong><?php echo $n($internTotal); ?></strong>
+            </a>
+        <?php else: ?>
+            <span class="dh-status-pill is-intern">Internship <strong><?php echo $n($internTotal); ?></strong></span>
+        <?php endif; ?>
+        <span class="dh-status-pill is-done">Completed <strong><?php echo $n($doneTotal); ?></strong></span>
+        <span class="dh-status-pill">Current students <strong><?php echo $n($totalStudents ?? 0); ?></strong></span>
+    </div>
+
     <div class="dh-kpi-stack">
         <?php
         $renderKpis = function (array $kpis, string $cols) use ($h, $n) {
@@ -455,26 +549,10 @@ $navItems[] = ['sec-analytics', 'fa-table', 'Breakdown'];
             }
             echo '</section>';
         };
-        $statusCardTones = [
-            'Following' => 'tone-green',
-            'Internship' => 'tone-amber',
-            'Completed' => 'tone-teal',
-        ];
-        foreach ($statusCardTones as $statusName => $tone) {
-            $mode = $studyModeTotals[$statusName] ?? ['full_time' => 0, 'part_time' => 0, 'total' => 0];
-            $fullN = (int) ($mode['full_time'] ?? 0);
-            $partN = (int) ($mode['part_time'] ?? 0);
-            $statusTotal = (int) ($mode['total'] ?? (($enrollStatusCounts[$statusName] ?? 0)));
-            $note = 'Of ' . $n($statusTotal) . ' ' . strtolower($statusName);
-            $renderKpis([
-                [$tone, 'fa-sun', $statusName . ' · Full time', $fullN, $note, ''],
-                [$tone, 'fa-clock', $statusName . ' · Part time', $partN, $note, ''],
-            ], 'cols-2');
-        }
         $renderKpis([
             ['tone-blue', 'fa-user-graduate', 'Current students', $totalStudents ?? 0, 'Following + Internship', $canViewStudents ? APP_URL . '/students' : ''],
-            ['tone-violet', 'fa-chalkboard-user', 'Staff', $totalStaff ?? 0, 'Registered staff', $canViewStaff ? APP_URL . '/staff' : ''],
-            ['tone-rose', 'fa-book-open', 'Courses', $totalCourses ?? 0, 'Available courses', $canViewCourses ? APP_URL . '/courses' : ''],
+            ['tone-indigo', 'fa-chalkboard-user', 'Staff', $totalStaff ?? 0, 'Registered staff', $canViewStaff ? APP_URL . '/staff' : ''],
+            ['tone-cyan', 'fa-book-open', 'Courses', $totalCourses ?? 0, 'Available courses', $canViewCourses ? APP_URL . '/courses' : ''],
         ], 'cols-3');
         ?>
     </div>

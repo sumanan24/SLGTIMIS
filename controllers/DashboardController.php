@@ -28,6 +28,11 @@ class DashboardController extends Controller {
             return $this->financeDashboard();
         }
 
+        // HRO / Admin MA2 / Admin-dept duty assignees — staff-only dashboard
+        if ($userModel->usesStaffFocusedNav($uid)) {
+            return $this->staffDashboard();
+        }
+
         // HOD, instructors and lecturers only see their own department
         // (also anyone assigned as Permanent / Acting / Cover-up head of a department)
         if ($this->isDepartmentScoped() || $userModel->usesDepartmentDashboard($uid)) {
@@ -147,6 +152,18 @@ class DashboardController extends Controller {
                 'overviewErrors' => $overviewErrors,
             ];
 
+            if ($userModel->getUserRole($uid) === 'DIR') {
+                $data['directorDepartments'] = [];
+                try {
+                    $data['directorDepartments'] = $this->model('DashboardOverviewModel')->getDirectorDepartmentCounts();
+                } catch (Throwable $e) {
+                    error_log('DashboardController director departments: ' . $e->getMessage());
+                    $overviewErrors['departments'] = 'Unable to load department student counts.';
+                    $data['overviewErrors'] = $overviewErrors;
+                }
+                return $this->view('dashboard/director', $data);
+            }
+
             return $this->view('dashboard/index', $data);
         } catch (Throwable $e) {
             error_log('DashboardController::index: ' . $e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine());
@@ -229,6 +246,39 @@ class DashboardController extends Controller {
         $totals['occupancy'] = $totals['capacity'] > 0 ? round($totals['allocated'] / $totals['capacity'] * 100) : 0;
 
         return ['hostels' => array_values($hostels), 'totals' => $totals];
+    }
+
+    /**
+     * Staff-focused dashboard for HRO, Admin MA2, and Admin-department duty assignees.
+     */
+    private function staffDashboard() {
+        require_once BASE_PATH . '/core/AccessControl.php';
+        require_once BASE_PATH . '/models/UserModel.php';
+        $uid = (int) $_SESSION['user_id'];
+        $userModel = new UserModel();
+        $now = new DateTime('now', new DateTimeZone('Asia/Colombo'));
+        $data = [
+            'title' => 'Staff Dashboard',
+            'page' => 'dashboard',
+            'user_name' => $_SESSION['user_name'] ?? 'User',
+            'user_role' => $userModel->getUserRole($uid),
+            'today' => $now->format('l, d F Y'),
+            'canViewStaff' => AccessControl::can($uid, 'staff', 'view'),
+            'canManageStaff' => AccessControl::can($uid, 'staff', 'add')
+                || AccessControl::can($uid, 'staff', 'edit')
+                || AccessControl::can($uid, 'staff', 'delete'),
+            'canViewStaffAttendance' => AccessControl::can($uid, 'staff_attendance', 'view'),
+            'canManageLeave' => AccessControl::can($uid, 'personal_files', 'edit'),
+            'staffBreakdown' => null,
+            'error' => null,
+        ];
+        try {
+            $data['staffBreakdown'] = $this->model('DashboardOverviewModel')->getStaffBreakdown();
+        } catch (Throwable $e) {
+            error_log('DashboardController::staffDashboard: ' . $e->getMessage());
+            $data['error'] = 'Unable to load staff figures right now.';
+        }
+        return $this->view('dashboard/staff', $data);
     }
 
     private function financeDashboard() {

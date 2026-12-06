@@ -475,13 +475,76 @@ class UserModel extends Model {
     }
 
     /**
-     * Staff CRUD: ADM, MHF, REG, HRO, or system admin.
+     * HR Officer, Admin-department MA2, or Admin-dept HR/Admin assignees:
+     * sidebar and dashboard stay staff-related only.
+     * FIN / STU assistants keep their own menus.
+     */
+    public function usesStaffFocusedNav($userId): bool {
+        if ($this->isAdminOrADM($userId) || $this->isSAO($userId)) {
+            return false;
+        }
+        if ($this->usesFinanceDashboard($userId) || $this->isFinanceDepartmentAssistant($userId)) {
+            return false;
+        }
+        if ($this->isHRO($userId)) {
+            return true;
+        }
+        $role = (string) $this->getUserRole($userId);
+        if ($role === 'MA2' || (strpos($role, 'MA') === 0 && $this->isManagementAssistantInDepartment($userId, 'ADM'))) {
+            return true;
+        }
+        return $this->hasDepartmentStaffRole($userId, 'hr')
+            || $this->hasDepartmentStaffRole($userId, 'admin')
+            || $this->hasDepartmentStaffRole($userId, 'attendance');
+    }
+
+    /**
+     * Staff login id (user_name) when the account is a staff row.
+     */
+    public function getStaffIdForUser($userId): ?string {
+        $user = $this->find($userId);
+        if (!$user || ($user['user_table'] ?? '') !== 'staff' || empty($user['user_name'])) {
+            return null;
+        }
+        return (string) $user['user_name'];
+    }
+
+    /**
+     * Department duty role from departments → Assign staff (admin / hr / attendance).
+     */
+    public function hasDepartmentStaffRole($userId, string $role): bool {
+        $staffId = $this->getStaffIdForUser($userId);
+        if ($staffId === null) {
+            return false;
+        }
+        require_once BASE_PATH . '/models/DepartmentModel.php';
+        return (new DepartmentModel())->staffHasRole($staffId, $role);
+    }
+
+    /**
+     * Staff CRUD: ADM, MHF, REG, HRO, system admin,
+     * or department-assigned Admin / HR.
      */
     public function canManageStaff($userId) {
         if ($this->isAdmin($userId)) {
             return true;
         }
-        return in_array($this->getUserRole($userId), ['ADM', 'MHF', 'REG', 'HRO'], true);
+        if (in_array($this->getUserRole($userId), ['ADM', 'MHF', 'REG', 'HRO'], true)) {
+            return true;
+        }
+        return $this->hasDepartmentStaffRole($userId, 'hr')
+            || $this->hasDepartmentStaffRole($userId, 'admin');
+    }
+
+    /**
+     * Staff leave, duty leave, training programmes and related personal-file updates.
+     * HR / Admin assignees, Attendance assignees, or anyone who can manage staff.
+     */
+    public function canManageStaffLeaveAndDuties($userId): bool {
+        if ($this->canManageStaff($userId) || $this->isAdminOrADM($userId)) {
+            return true;
+        }
+        return $this->hasDepartmentStaffRole($userId, 'attendance');
     }
 
     /**
@@ -777,7 +840,12 @@ class UserModel extends Model {
             return true;
         }
         // Assigned Permanent / Acting / Cover-up department heads (HOD assign)
-        return $this->isAssignedDepartmentHead($userId);
+        if ($this->isAssignedDepartmentHead($userId)) {
+            return true;
+        }
+        // Department Assign staff → Attendance (or Admin) can open/download month reports
+        return $this->hasDepartmentStaffRole($userId, 'attendance')
+            || $this->hasDepartmentStaffRole($userId, 'admin');
     }
     
     /**

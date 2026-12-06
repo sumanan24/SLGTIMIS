@@ -763,6 +763,10 @@ class StudentController extends Controller {
         }
         $registeredFrom = $this->filterDate($this->get('registered_from', ''));
         $registeredTo = $this->filterDate($this->get('registered_to', ''));
+        $enrollStatus = trim((string) $this->get('enroll_status', ''));
+        if ($enrollStatus !== 'Following' && $enrollStatus !== 'Internship') {
+            $enrollStatus = '';
+        }
 
         // Only ADM/SAO may browse Inactive / Graduated students.
         $canViewInactive = $this->isAdmOrSao();
@@ -792,6 +796,7 @@ class StudentController extends Controller {
                 'registration_fee' => $registrationFee,
                 'registered_from' => $registeredFrom,
                 'registered_to' => $registeredTo,
+                'enroll_status' => $enrollStatus,
                 'current_enrollment' => true
             ];
         } else {
@@ -811,6 +816,7 @@ class StudentController extends Controller {
                 'registration_fee' => $registrationFee,
                 'registered_from' => $registeredFrom,
                 'registered_to' => $registeredTo,
+                'enroll_status' => $enrollStatus,
                 'current_enrollment' => true
             ];
             // Safety: non-ADM/SAO always Active-only even if filter was tampered.
@@ -824,6 +830,10 @@ class StudentController extends Controller {
         $total = $studentModel->getTotalStudents($filters);
         $totalPages = ceil($total / 20);
         $districts = $studentModel->getDistricts();
+        $enrollStatusCounts = $studentModel->getStudentsByEnrollStatus(
+            trim((string) ($filters['academic_year'] ?? '')) ?: null,
+            $userDepartmentId ?: (trim((string) ($filters['department_id'] ?? '')) ?: null)
+        );
         
         // For department-restricted users (HOD, IN1, IN2, IN3), only show their department
         if ($userDepartmentId) {
@@ -844,6 +854,11 @@ class StudentController extends Controller {
             $courses = $courseModel->all('course_name ASC');
         }
         $academicYears = $studentModel->getAcademicYears();
+        $groupYear = trim((string) ($filters['academic_year'] ?? ''));
+        $groupDept = $userDepartmentId ? (string) $userDepartmentId : trim((string) ($filters['department_id'] ?? ''));
+        $filterGroups = $groupYear !== ''
+            ? $this->model('GroupModel')->listForStudentFilter($groupYear, $groupDept, trim((string) ($filters['course_id'] ?? '')))
+            : [];
         $provinceMap = is_file(BASE_PATH . '/config/sl_provinces_districts.php')
             ? require BASE_PATH . '/config/sl_provinces_districts.php'
             : [];
@@ -875,6 +890,8 @@ class StudentController extends Controller {
             'departments' => $departments,
             'courses' => $courses,
             'academicYears' => $academicYears,
+            'filterGroups' => $filterGroups,
+            'enrollStatusCounts' => $enrollStatusCounts,
             'provinces' => $provinces,
             'statuses' => $canViewInactive ? ['Active', 'Inactive', 'Graduated'] : ['Active'],
             'genders' => ['Male', 'Female'],
@@ -893,6 +910,27 @@ class StudentController extends Controller {
         return $this->view('students/index', $data);
     }
     
+    /**
+     * Groups for the student-list filter: the chosen academic year, optionally one department or course.
+     */
+    public function filterGroups() {
+        if (!isset($_SESSION['user_id'])) {
+            $this->json(['success' => false, 'error' => 'Unauthorized'], 401);
+        }
+        $year = trim((string) $this->get('academic_year', ''));
+        $departmentId = trim((string) $this->get('department_id', ''));
+        $locked = $this->getUserDepartment();
+        if ($locked) {
+            $departmentId = (string) $locked;
+        }
+        $groups = $this->model('GroupModel')->listForStudentFilter(
+            $year,
+            $departmentId,
+            trim((string) $this->get('course_id', ''))
+        );
+        $this->json(['success' => true, 'groups' => $groups]);
+    }
+
     public function show() {
         // Check authentication
         if (!isset($_SESSION['user_id'])) {

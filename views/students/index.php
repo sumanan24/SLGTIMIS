@@ -10,7 +10,7 @@ foreach ($selectedProvinces as $sp) {
 }
 $hasActiveFilters = !empty($filters['search']) || !empty($filters['status']) || !empty($filters['district'])
     || !empty($filters['gender']) || !empty($filters['department_id']) || !empty($filters['course_id'])
-    || !empty($filters['academic_year']) || !empty($filters['course_mode']) || !empty($filters['group_id'])
+    || !empty($filters['academic_year']) || !empty($filters['course_mode']) || !empty($filters['enroll_status']) || !empty($filters['group_id'])
     || !empty($filters['provinces']) || !empty($filters['conduct_accepted'])
     || !empty($filters['language']) || !empty($filters['registration_fee'])
     || !empty($filters['registered_from']) || !empty($filters['registered_to']);
@@ -59,6 +59,35 @@ $smsQuery = http_build_query(array_filter([
 .stu-page .stu-chip input:checked + span { background:var(--stu-navy); border-color:var(--stu-navy); color:#fff; }
 .stu-page .stu-chip input:focus-visible + span { outline:2px solid #93b4e0; outline-offset:2px; }
 .stu-page .stu-filter-foot { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.75rem; margin-top:1rem; padding-top:.85rem; border-top:1px solid #eef2f7; }
+.stu-page .stu-cat { margin-bottom:1rem; padding-bottom:.9rem; border-bottom:1px solid #eef2f7; }
+.stu-page .stu-cat:last-of-type { border-bottom:0; margin-bottom:0; padding-bottom:0; }
+.stu-page .stu-cat h3 { margin:0 0 .7rem; font-size:.72rem; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:var(--stu-navy); }
+.stu-page .stu-cat h3 span { font-weight:600; letter-spacing:0; text-transform:none; color:var(--stu-muted); margin-left:.35rem; }
+.stu-page .stu-focus { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.65rem; margin-bottom:1rem; }
+.stu-page .stu-focus a {
+    display:block; text-decoration:none; color:inherit; background:#fff; border:1px solid var(--stu-line);
+    border-radius:.85rem; padding:.85rem .95rem; transition:border-color .15s ease, box-shadow .15s ease, background .15s ease;
+}
+.stu-page .stu-focus a:hover { border-color:#93b4e0; box-shadow:0 6px 16px rgba(15,23,42,.06); }
+.stu-page .stu-focus .lbl { display:block; font-size:.72rem; font-weight:800; letter-spacing:.04em; text-transform:uppercase; color:var(--stu-muted); }
+.stu-page .stu-focus .num { display:block; margin-top:.2rem; font-size:1.85rem; font-weight:800; line-height:1.1; font-variant-numeric:tabular-nums; color:var(--stu-navy); }
+.stu-page .stu-focus .hint { display:block; margin-top:.2rem; font-size:.76rem; color:var(--stu-muted); }
+.stu-page .stu-focus a.is-follow { background:#ecfdf3; border-color:#bbf7d0; }
+.stu-page .stu-focus a.is-follow .lbl, .stu-page .stu-focus a.is-follow .num { color:#15803d; }
+.stu-page .stu-focus a.is-intern { background:#fff7ed; border-color:#fed7aa; }
+.stu-page .stu-focus a.is-intern .lbl, .stu-page .stu-focus a.is-intern .num { color:#b45309; }
+.stu-page .stu-focus a.is-done { background:#f0fdfa; border-color:#99f6e4; }
+.stu-page .stu-focus a.is-done .lbl, .stu-page .stu-focus a.is-done .num { color:#0f766e; }
+.stu-page .stu-focus a.is-active { box-shadow:0 0 0 2px currentColor inset; }
+.stu-page .stu-more-toggle { margin-top:.35rem; }
+.stu-page .stu-more-toggle summary {
+    cursor:pointer; list-style:none; display:inline-flex; align-items:center; gap:.35rem;
+    font-size:.8rem; font-weight:700; color:var(--stu-navy);
+}
+.stu-page .stu-more-toggle summary::-webkit-details-marker { display:none; }
+@media (max-width:767.98px) {
+    .stu-page .stu-focus { grid-template-columns:1fr; }
+}
 .stu-page .stu-hint { color:var(--stu-muted); font-size:.78rem; margin:0; }
 .stu-page .stu-meta { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.75rem; margin-bottom:.85rem; }
 .stu-page .stu-count { font-size:.86rem; color:var(--stu-muted); }
@@ -106,7 +135,7 @@ $smsQuery = http_build_query(array_filter([
                     student<?php echo (int) $total === 1 ? '' : 's'; ?>
                 </span>
             </div>
-            <p class="stu-sub">Browse and manage current enrolments. Following and Internship only — Dropout, Completed, and Long Absent are excluded.</p>
+            <p class="stu-sub">Start with Following. Internship and Completed are one tap away.</p>
         </div>
         <div class="stu-actions">
             <?php if (!empty($staff_whatsapp_header['url'])): ?>
@@ -166,59 +195,62 @@ $smsQuery = http_build_query(array_filter([
         </div>
     <?php endif; ?>
 
+    <?php
+    $canViewInactive = !empty($canViewInactive);
+    $counts = $enrollStatusCounts ?? [];
+    $activeEnroll = (string) ($filters['enroll_status'] ?? '');
+    $focusBase = array_filter([
+        'status' => (!$canViewInactive && (!isset($isHOD) || !$isHOD)) ? 'Active' : ($filters['status'] ?? 'Active'),
+        'academic_year' => $filters['academic_year'] ?? '',
+        'course_mode' => $filters['course_mode'] ?? '',
+        'department_id' => $filters['department_id'] ?? '',
+        'course_id' => $filters['course_id'] ?? '',
+        'group_id' => $filters['group_id'] ?? '',
+    ], static function ($v) { return $v !== '' && $v !== null; });
+    $focusUrl = function (string $enroll) use ($focusBase) {
+        $q = $focusBase;
+        if ($enroll !== '') {
+            $q['enroll_status'] = $enroll;
+        }
+        return APP_URL . '/students?' . http_build_query($q);
+    };
+    ?>
+    <section class="stu-focus" aria-label="Student numbers">
+        <a class="is-follow<?php echo $activeEnroll === 'Following' ? ' is-active' : ''; ?>" href="<?php echo htmlspecialchars($focusUrl('Following')); ?>">
+            <span class="lbl">Following</span>
+            <span class="num"><?php echo number_format((int) ($counts['Following'] ?? 0)); ?></span>
+            <span class="hint">Main list · in class now</span>
+        </a>
+        <a class="is-intern<?php echo $activeEnroll === 'Internship' ? ' is-active' : ''; ?>" href="<?php echo htmlspecialchars($focusUrl('Internship')); ?>">
+            <span class="lbl">Internship</span>
+            <span class="num"><?php echo number_format((int) ($counts['Internship'] ?? 0)); ?></span>
+            <span class="hint">On training</span>
+        </a>
+        <a class="is-done" href="<?php echo htmlspecialchars(APP_URL . '/students?status=Active'); ?>" title="Completed students are not in this list. Current total opens Following and Internship together.">
+            <span class="lbl">Completed</span>
+            <span class="num"><?php echo number_format((int) ($counts['Completed'] ?? 0)); ?></span>
+            <span class="hint">Finished · shown for reference</span>
+        </a>
+    </section>
+
     <div class="stu-panel">
         <div class="stu-panel-head">
             <h2><i class="fas fa-sliders-h me-2"></i>Filters</h2>
             <?php if ($hasActiveFilters): ?>
-            <a href="<?php echo APP_URL; ?>/students" class="stu-btn stu-btn-ghost" style="padding:.28rem .65rem; font-size:.75rem;">
-                <i class="fas fa-times"></i>Reset all
+            <a href="<?php echo APP_URL; ?>/students?status=Active&amp;enroll_status=Following" class="stu-btn stu-btn-ghost" style="padding:.28rem .65rem; font-size:.75rem;">
+                <i class="fas fa-times"></i>Back to Following
             </a>
             <?php endif; ?>
         </div>
         <div class="stu-panel-body">
             <form method="GET" action="<?php echo APP_URL; ?>/students">
+                <div class="stu-cat">
+                    <h3>Class <span>Year, mode, department, course, and group</span></h3>
                 <div class="row g-3">
-                    <div class="col-12 col-lg-4 stu-field">
-                        <label for="search" class="stu-label">Search</label>
-                        <div class="stu-search">
-                            <i class="fas fa-search" aria-hidden="true"></i>
-                            <input type="text" class="form-control" id="search" name="search"
-                                   value="<?php echo htmlspecialchars($filters['search'] ?? ''); ?>"
-                                   placeholder="Name, ID, email, or NIC">
-                        </div>
-                    </div>
-                    <?php
-                    $canViewInactive = !empty($canViewInactive);
-                    // Status filter: ADM/SAO see Active/Inactive/Graduated; others are Active-only (no filter)
-                    if ($canViewInactive && (!isset($isHOD) || !$isHOD)):
-                    ?>
-                    <div class="col-6 col-md-4 col-lg-2 stu-field">
-                        <label for="status" class="stu-label">Status</label>
-                        <select class="form-select" id="status" name="status">
-                            <option value="">All</option>
-                            <?php foreach ($statuses as $status): ?>
-                                <option value="<?php echo htmlspecialchars($status); ?>"
-                                        <?php echo (isset($filters['status']) && $filters['status'] === $status) ? 'selected' : ''; ?>>
-                                    <?php echo htmlspecialchars($status); ?>
-                                </option>
-                            <?php endforeach; ?>
-                        </select>
-                    </div>
-                    <?php elseif (!$canViewInactive && (!isset($isHOD) || !$isHOD)): ?>
+                    <?php if (!$canViewInactive && (!isset($isHOD) || !$isHOD)): ?>
                     <input type="hidden" name="status" value="Active">
                     <?php endif; ?>
-                    <div class="col-6 col-md-4 col-lg-2 stu-field">
-                        <label for="gender" class="stu-label">Gender</label>
-                        <select class="form-select" id="gender" name="gender">
-                            <option value="">All</option>
-                            <?php foreach ($genders as $gender): ?>
-                                <option value="<?php echo htmlspecialchars($gender); ?>"
-                                        <?php echo (isset($filters['gender']) && $filters['gender'] === $gender) ? 'selected' : ''; ?>>
-                                    <?php echo htmlspecialchars($gender); ?>
-                                </option>
-                            <?php endforeach; ?>
-                        </select>
-                    </div>
+                    <input type="hidden" name="enroll_status" id="enroll_status" value="<?php echo htmlspecialchars($activeEnroll); ?>">
                     <div class="col-6 col-md-4 col-lg-2 stu-field">
                         <label for="academic_year" class="stu-label">Academic year</label>
                         <select class="form-select" id="academic_year" name="academic_year">
@@ -264,20 +296,80 @@ $smsQuery = http_build_query(array_filter([
                             <?php endforeach; ?>
                         </select>
                     </div>
-                    <div class="col-md-6 col-lg-3 stu-field">
+                    <div class="col-md-6 col-lg-6 stu-field">
                         <label for="group_id" class="stu-label">Group</label>
                         <select class="form-select" id="group_id" name="group_id">
-                            <option value="">All groups</option>
+                            <option value=""><?php echo !empty($filters['academic_year']) ? 'All groups' : 'Choose an academic year'; ?></option>
+                            <?php
+                            $groupBuckets = [];
+                            foreach ($filterGroups ?? [] as $groupRow) {
+                                $bucket = trim((string) ($groupRow['department_name'] ?? ''));
+                                $groupBuckets[$bucket !== '' ? $bucket : 'Other'][] = $groupRow;
+                            }
+                            ksort($groupBuckets);
+                            foreach ($groupBuckets as $bucketName => $bucketGroups):
+                            ?>
+                            <optgroup label="<?php echo htmlspecialchars($bucketName); ?>">
+                                <?php foreach ($bucketGroups as $groupRow): ?>
+                                    <?php
+                                    $groupLabel = (string) $groupRow['name'];
+                                    if (trim((string) ($groupRow['course_name'] ?? '')) !== '') {
+                                        $groupLabel .= ' · ' . $groupRow['course_name'];
+                                    }
+                                    ?>
+                                    <option value="<?php echo (int) $groupRow['id']; ?>" <?php echo ((string) ($filters['group_id'] ?? '') === (string) $groupRow['id']) ? 'selected' : ''; ?>>
+                                        <?php echo htmlspecialchars($groupLabel); ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </optgroup>
+                            <?php endforeach; ?>
                         </select>
                     </div>
-                    <div class="col-md-6 col-lg-3 stu-field">
-                        <label for="district" class="stu-label">District</label>
-                        <select class="form-select" id="district" name="district">
-                            <option value="">All districts</option>
-                            <?php foreach ($districts as $district): ?>
-                                <option value="<?php echo htmlspecialchars($district); ?>"
-                                        <?php echo (isset($filters['district']) && $filters['district'] === $district) ? 'selected' : ''; ?>>
-                                    <?php echo htmlspecialchars($district); ?>
+                </div>
+                </div>
+                <?php
+                $moreOpen = !empty($filters['search']) || !empty($filters['gender']) || !empty($filters['district'])
+                    || !empty($filters['conduct_accepted']) || !empty($filters['language'])
+                    || !empty($filters['registration_fee']) || !empty($filters['registered_from'])
+                    || !empty($filters['registered_to']) || !empty($filters['provinces'])
+                    || ($canViewInactive && !empty($filters['status']) && $filters['status'] !== 'Active');
+                ?>
+                <details class="stu-more-toggle" <?php echo $moreOpen ? 'open' : ''; ?>>
+                    <summary><i class="fas fa-ellipsis-h"></i> More filters · search, gender, place</summary>
+                <div class="stu-cat" style="margin-top:.85rem">
+                    <h3>Student <span>Search and personal details</span></h3>
+                <div class="row g-3">
+                    <div class="col-12 col-lg-4 stu-field">
+                        <label for="search" class="stu-label">Search</label>
+                        <div class="stu-search">
+                            <i class="fas fa-search" aria-hidden="true"></i>
+                            <input type="text" class="form-control" id="search" name="search"
+                                   value="<?php echo htmlspecialchars($filters['search'] ?? ''); ?>"
+                                   placeholder="Name, ID, email, or NIC">
+                        </div>
+                    </div>
+                    <?php if ($canViewInactive && (!isset($isHOD) || !$isHOD)): ?>
+                    <div class="col-6 col-md-4 col-lg-2 stu-field">
+                        <label for="status" class="stu-label">Status</label>
+                        <select class="form-select" id="status" name="status">
+                            <option value="">All</option>
+                            <?php foreach ($statuses as $status): ?>
+                                <option value="<?php echo htmlspecialchars($status); ?>"
+                                        <?php echo (isset($filters['status']) && $filters['status'] === $status) ? 'selected' : ''; ?>>
+                                    <?php echo htmlspecialchars($status); ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <?php endif; ?>
+                    <div class="col-6 col-md-4 col-lg-2 stu-field">
+                        <label for="gender" class="stu-label">Gender</label>
+                        <select class="form-select" id="gender" name="gender">
+                            <option value="">All</option>
+                            <?php foreach ($genders as $gender): ?>
+                                <option value="<?php echo htmlspecialchars($gender); ?>"
+                                        <?php echo (isset($filters['gender']) && $filters['gender'] === $gender) ? 'selected' : ''; ?>>
+                                    <?php echo htmlspecialchars($gender); ?>
                                 </option>
                             <?php endforeach; ?>
                         </select>
@@ -318,6 +410,23 @@ $smsQuery = http_build_query(array_filter([
                             <option value="unpaid" <?php echo (($filters['registration_fee'] ?? '') === 'unpaid') ? 'selected' : ''; ?>>Not paid</option>
                         </select>
                     </div>
+                </div>
+                </div>
+                <div class="stu-cat">
+                    <h3>Place <span>District and province</span></h3>
+                <div class="row g-3">
+                    <div class="col-md-6 col-lg-3 stu-field">
+                        <label for="district" class="stu-label">District</label>
+                        <select class="form-select" id="district" name="district">
+                            <option value="">All districts</option>
+                            <?php foreach ($districts as $district): ?>
+                                <option value="<?php echo htmlspecialchars($district); ?>"
+                                        <?php echo (isset($filters['district']) && $filters['district'] === $district) ? 'selected' : ''; ?>>
+                                    <?php echo htmlspecialchars($district); ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
                     <div class="col-12">
                         <div class="stu-prov-bar">
                             <label class="stu-label mb-0">Provinces</label>
@@ -344,10 +453,12 @@ $smsQuery = http_build_query(array_filter([
                         </div>
                     </div>
                 </div>
+                </div>
+                </details>
                 <div class="stu-filter-foot">
-                    <p class="stu-hint">Leave provinces empty to include every province.</p>
+                    <p class="stu-hint">Use the green Following card for the main student list.</p>
                     <div class="d-flex flex-wrap gap-2">
-                        <a href="<?php echo APP_URL; ?>/students" class="stu-btn stu-btn-ghost">Clear</a>
+                        <a href="<?php echo APP_URL; ?>/students?status=Active&amp;enroll_status=Following" class="stu-btn stu-btn-ghost">Following only</a>
                         <button type="submit" class="stu-btn stu-btn-primary">
                             <i class="fas fa-filter"></i>Apply filters
                         </button>
@@ -507,6 +618,7 @@ $smsQuery = http_build_query(array_filter([
                         if (!empty($filters['course_id'])) $params['course_id'] = $filters['course_id'];
                         if (!empty($filters['academic_year'])) $params['academic_year'] = $filters['academic_year'];
                         if (!empty($filters['course_mode'])) $params['course_mode'] = $filters['course_mode'];
+                        if (!empty($filters['enroll_status'])) $params['enroll_status'] = $filters['enroll_status'];
                         if (!empty($filters['group_id'])) $params['group_id'] = $filters['group_id'];
                         if (!empty($filters['conduct_accepted'])) $params['conduct_accepted'] = $filters['conduct_accepted'];
                         if (!empty($filters['language'])) $params['language'] = $filters['language'];
@@ -593,35 +705,60 @@ document.addEventListener('DOMContentLoaded', function() {
     const allCourseOptions = courseSelect ? Array.from(courseSelect.options).slice(1) : []; // Exclude "All Courses"
     
     // Load groups by course and academic year
+    function fillFilterGroups(groups) {
+        if (!groupSelect) return;
+        const keep = groupSelect.value || selectedGroupId;
+        const yearChosen = academicYearSelect && academicYearSelect.value;
+        groupSelect.innerHTML = '';
+        const all = document.createElement('option');
+        all.value = '';
+        all.textContent = yearChosen ? 'All groups' : 'Choose an academic year';
+        groupSelect.appendChild(all);
+        const buckets = {};
+        (groups || []).forEach(function(g) {
+            const dept = (g.department_name || 'Other').trim() || 'Other';
+            if (!buckets[dept]) buckets[dept] = [];
+            buckets[dept].push(g);
+        });
+        Object.keys(buckets).sort().forEach(function(dept) {
+            const og = document.createElement('optgroup');
+            og.label = dept;
+            buckets[dept].forEach(function(g) {
+                const opt = document.createElement('option');
+                opt.value = g.id;
+                opt.textContent = g.name + (g.course_name ? ' · ' + g.course_name : '');
+                if (keep && String(g.id) === String(keep)) opt.selected = true;
+                og.appendChild(opt);
+            });
+            groupSelect.appendChild(og);
+        });
+    }
+
     function loadFilterGroups() {
-        if (!groupSelect || !courseSelect || !academicYearSelect) return;
-        const courseId = courseSelect.value;
+        if (!groupSelect || !academicYearSelect) return;
         const academicYear = academicYearSelect.value;
-        groupSelect.innerHTML = '<option value="">All Groups</option>';
-        if (!courseId || !academicYear) return;
-        fetch('<?php echo APP_URL; ?>/attendance/get-groups-by-course-and-year?course_id=' + encodeURIComponent(courseId) + '&academic_year=' + encodeURIComponent(academicYear))
+        if (!academicYear) {
+            fillFilterGroups([]);
+            return;
+        }
+        const params = new URLSearchParams({
+            academic_year: academicYear,
+            department_id: departmentSelect ? departmentSelect.value : '',
+            course_id: courseSelect ? courseSelect.value : ''
+        });
+        fetch('<?php echo APP_URL; ?>/students/filter-groups?' + params.toString())
             .then(function(r) { return r.json(); })
             .then(function(data) {
-                if (data.success && data.groups && data.groups.length) {
-                    data.groups.forEach(function(g) {
-                        const opt = document.createElement('option');
-                        opt.value = g.id;
-                        opt.textContent = g.name + (g.course_name ? ' - ' + g.course_name : '');
-                        if (selectedGroupId && g.id == selectedGroupId) opt.selected = true;
-                        groupSelect.appendChild(opt);
-                    });
-                }
-            });
+                fillFilterGroups(data.success ? data.groups : []);
+            })
+            .catch(function() {});
     }
     
     // Function to filter courses by department
     function filterCoursesByDepartment(departmentId) {
         if (!courseSelect) return;
-        // Clear current options except "All Courses"
-        courseSelect.innerHTML = '<option value="">All Courses</option>';
-        
-        // Get currently selected course value before filtering
         const previouslySelected = courseSelect.value;
+        courseSelect.innerHTML = '<option value="">All Courses</option>';
         
         if (!departmentId) {
             // If no department selected, show all courses

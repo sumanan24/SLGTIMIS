@@ -45,6 +45,13 @@ class AccessControl {
         }
 
         $staffId = trim((string) ($user['user_name'] ?? ''));
+        // MA2 / HRO / Admin-dept duty assignees: only staff-related modules.
+        if ($userModel->usesStaffFocusedNav($userId)) {
+            $staffModules = ['staff', 'staff_attendance', 'personal_files'];
+            if (!in_array($moduleKey, $staffModules, true)) {
+                return false;
+            }
+        }
         $roleFlags = self::roleDefaults($userId, $moduleKey, $userModel);
         $row = self::staffRow($staffId, $moduleKey);
         $resolved = self::resolve($row, $roleFlags);
@@ -103,7 +110,8 @@ class AccessControl {
                     'can_delete' => $manage ? 1 : 0,
                 ];
             case 'personal_files':
-                $manage = $userModel->canManageStaff($userId) || $isAdm;
+                // HR/Admin assignees manage full files; Attendance assignees manage leave/duty/program records.
+                $manage = $userModel->canManageStaffLeaveAndDuties($userId) || $isAdm;
                 return self::withDocFlags([
                     'can_view' => $manage ? 1 : 0,
                     'can_add' => $manage ? 1 : 0,

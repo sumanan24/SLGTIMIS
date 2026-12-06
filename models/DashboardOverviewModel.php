@@ -95,6 +95,50 @@ class DashboardOverviewModel extends Model {
     }
 
     /**
+     * One row per department for the Director dashboard.
+     * Counts are distinct active students. Full time and part time are separate.
+     *
+     * @return list<array<string, int|string>>
+     */
+    public function getDirectorDepartmentCounts(): array {
+        $pair = function (string $status, string $prefix): string {
+            return "COUNT(DISTINCT CASE WHEN se.`student_enroll_status` = '{$status}' AND se.`course_mode` = 'Full' THEN s.`student_id` END) AS {$prefix}_full,
+                    COUNT(DISTINCT CASE WHEN se.`student_enroll_status` = '{$status}' AND se.`course_mode` = 'Part' THEN s.`student_id` END) AS {$prefix}_part,
+                    COUNT(DISTINCT CASE WHEN se.`student_enroll_status` = '{$status}' THEN s.`student_id` END) AS {$prefix}_total";
+        };
+        $rows = $this->rows("SELECT d.`department_id` AS department_id,
+                IFNULL(NULLIF(TRIM(d.`department_name`), ''), 'Not recorded') AS department,
+                " . $pair('Following', 'following') . ",
+                " . $pair('Internship', 'internship') . ",
+                " . $pair('Completed', 'completed') . "
+            FROM `student` s
+            INNER JOIN `student_enroll` se ON s.`student_id` = se.`student_id`
+            INNER JOIN `course` c ON c.`course_id` = se.`course_id`
+            INNER JOIN `department` d ON d.`department_id` = c.`department_id`
+            WHERE s.`student_status` = 'Active'
+              AND se.`student_enroll_status` IN ('Following', 'Internship', 'Completed')
+            GROUP BY d.`department_id`, department
+            ORDER BY department ASC");
+        $out = [];
+        foreach ($rows as $row) {
+            $item = [
+                'department_id' => (string) ($row['department_id'] ?? ''),
+                'department' => (string) $row['department'],
+            ];
+            foreach (['following', 'internship', 'completed'] as $prefix) {
+                $item[$prefix . '_full'] = (int) ($row[$prefix . '_full'] ?? 0);
+                $item[$prefix . '_part'] = (int) ($row[$prefix . '_part'] ?? 0);
+                $item[$prefix . '_total'] = (int) ($row[$prefix . '_total'] ?? 0);
+            }
+            if ($item['following_total'] + $item['internship_total'] + $item['completed_total'] < 1) {
+                continue;
+            }
+            $out[] = $item;
+        }
+        return $out;
+    }
+
+    /**
      * Following students split into full time and part time for the breakdown tables.
      * Total is distinct students, so it stays correct when one student is in both modes.
      *

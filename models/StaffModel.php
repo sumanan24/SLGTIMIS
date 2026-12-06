@@ -148,50 +148,23 @@ class StaffModel extends Model {
     /**
      * Get staff with department info
      */
-    public function getStaffWithDepartment($page = 1, $perPage = 20, $search = '', $departmentId = '', array $excludePositions = []) {
+    /**
+     * @param array{status?:string,position?:string,staff_type?:string,department_id?:string} $filters
+     */
+    public function getStaffWithDepartment($page = 1, $perPage = 20, $search = '', $departmentId = '', array $excludePositions = [], array $filters = []) {
         $offset = ($page - 1) * $perPage;
         
         $sql = "SELECT s.*, d.department_name 
                 FROM `{$this->table}` s 
                 LEFT JOIN `department` d ON s.department_id = d.department_id";
         
-        $conditions = [];
-        $params = [];
-        $types = '';
-
-        if (!empty($excludePositions)) {
-            $conditions[] = "s.staff_position NOT IN (" . implode(',', array_fill(0, count($excludePositions), '?')) . ")";
-            foreach ($excludePositions as $pos) {
-                $params[] = (string) $pos;
-                $types .= 's';
-            }
-        }
-        
-        if (!empty($departmentId)) {
-            $conditions[] = "s.department_id = ?";
-            $params[] = $departmentId;
-            $types .= 's';
-        }
-        
-        if (!empty($search)) {
-            $searchTerm = '%' . $search . '%';
-            $searchConditions = [];
-            $searchConditions[] = "s.staff_name LIKE ?";
-            $searchConditions[] = "s.staff_ininame LIKE ?";
-            $searchConditions[] = "s.staff_id LIKE ?";
-            $searchConditions[] = "s.staff_email LIKE ?";
-            $searchConditions[] = "s.staff_nic LIKE ?";
-            $searchConditions[] = "s.finger_machine_no LIKE ?";
-            $params = array_merge($params, [$searchTerm, $searchTerm, $searchTerm, $searchTerm, $searchTerm, $searchTerm]);
-            $types .= 'ssssss';
-            $conditions[] = "(" . implode(" OR ", $searchConditions) . ")";
-        }
+        [$conditions, $params, $types] = $this->buildStaffListFilters($search, $departmentId, $excludePositions, $filters, true);
         
         if (!empty($conditions)) {
             $sql .= " WHERE " . implode(" AND ", $conditions);
         }
         
-        $sql .= " ORDER BY s.staff_name, s.staff_id LIMIT $perPage OFFSET $offset";
+        $sql .= " ORDER BY s.staff_status = 'Working' DESC, s.staff_name, s.staff_id LIMIT $perPage OFFSET $offset";
         
         if (!empty($params)) {
             $stmt = $this->db->prepare($sql);
@@ -216,40 +189,13 @@ class StaffModel extends Model {
     /**
      * Get total count of staff
      */
-    public function getTotalStaff($search = '', $departmentId = '', array $excludePositions = []) {
-        $sql = "SELECT COUNT(*) as total FROM `{$this->table}`";
+    /**
+     * @param array{status?:string,position?:string,staff_type?:string,department_id?:string} $filters
+     */
+    public function getTotalStaff($search = '', $departmentId = '', array $excludePositions = [], array $filters = []) {
+        $sql = "SELECT COUNT(*) as total FROM `{$this->table}` s";
         
-        $conditions = [];
-        $params = [];
-        $types = '';
-
-        if (!empty($excludePositions)) {
-            $conditions[] = "staff_position NOT IN (" . implode(',', array_fill(0, count($excludePositions), '?')) . ")";
-            foreach ($excludePositions as $pos) {
-                $params[] = (string) $pos;
-                $types .= 's';
-            }
-        }
-        
-        if (!empty($departmentId)) {
-            $conditions[] = "department_id = ?";
-            $params[] = $departmentId;
-            $types .= 's';
-        }
-        
-        if (!empty($search)) {
-            $searchTerm = '%' . $search . '%';
-            $searchConditions = [];
-            $searchConditions[] = "staff_name LIKE ?";
-            $searchConditions[] = "staff_ininame LIKE ?";
-            $searchConditions[] = "staff_id LIKE ?";
-            $searchConditions[] = "staff_email LIKE ?";
-            $searchConditions[] = "staff_nic LIKE ?";
-            $searchConditions[] = "finger_machine_no LIKE ?";
-            $params = array_merge($params, [$searchTerm, $searchTerm, $searchTerm, $searchTerm, $searchTerm, $searchTerm]);
-            $types .= 'ssssss';
-            $conditions[] = "(" . implode(" OR ", $searchConditions) . ")";
-        }
+        [$conditions, $params, $types] = $this->buildStaffListFilters($search, $departmentId, $excludePositions, $filters, true);
         
         if (!empty($conditions)) {
             $sql .= " WHERE " . implode(" AND ", $conditions);
@@ -266,6 +212,64 @@ class StaffModel extends Model {
         
         $row = $result->fetch_assoc();
         return $row['total'];
+    }
+
+    /**
+     * Shared WHERE builder for staff list + count.
+     *
+     * @return array{0: list<string>, 1: list<string>, 2: string}
+     */
+    private function buildStaffListFilters(string $search, string $departmentId, array $excludePositions, array $filters, bool $aliasS = true): array {
+        $p = $aliasS ? 's.' : '';
+        $conditions = [];
+        $params = [];
+        $types = '';
+
+        if (!empty($excludePositions)) {
+            $conditions[] = "{$p}staff_position NOT IN (" . implode(',', array_fill(0, count($excludePositions), '?')) . ")";
+            foreach ($excludePositions as $pos) {
+                $params[] = (string) $pos;
+                $types .= 's';
+            }
+        }
+
+        $filterDept = trim((string) ($filters['department_id'] ?? ''));
+        $dept = $departmentId !== '' ? $departmentId : $filterDept;
+        if ($dept !== '') {
+            $conditions[] = "{$p}department_id = ?";
+            $params[] = $dept;
+            $types .= 's';
+        }
+
+        $status = trim((string) ($filters['status'] ?? ''));
+        if ($status !== '' && in_array($status, ['Working', 'Terminated', 'Resigned'], true)) {
+            $conditions[] = "{$p}staff_status = ?";
+            $params[] = $status;
+            $types .= 's';
+        }
+
+        $position = trim((string) ($filters['position'] ?? ''));
+        if ($position !== '') {
+            $conditions[] = "{$p}staff_position = ?";
+            $params[] = $position;
+            $types .= 's';
+        }
+
+        $staffType = trim((string) ($filters['staff_type'] ?? ''));
+        if ($staffType !== '') {
+            $conditions[] = "{$p}staff_type = ?";
+            $params[] = $staffType;
+            $types .= 's';
+        }
+
+        if ($search !== '') {
+            $searchTerm = '%' . $search . '%';
+            $conditions[] = "({$p}staff_name LIKE ? OR {$p}staff_ininame LIKE ? OR {$p}staff_id LIKE ? OR {$p}staff_email LIKE ? OR {$p}staff_nic LIKE ? OR {$p}finger_machine_no LIKE ?)";
+            array_push($params, $searchTerm, $searchTerm, $searchTerm, $searchTerm, $searchTerm, $searchTerm);
+            $types .= 'ssssss';
+        }
+
+        return [$conditions, $params, $types];
     }
     
     /**
