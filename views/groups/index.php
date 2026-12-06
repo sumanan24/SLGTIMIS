@@ -1,4 +1,45 @@
-<div class="container-fluid px-4 py-3">
+<style>
+    .groups-list .group-actions-cell { min-width: 34rem; }
+    .groups-list .group-actions {
+        display: flex;
+        justify-content: flex-end;
+        align-items: center;
+        gap: 0.5rem;
+        flex-wrap: nowrap;
+    }
+    .groups-list .group-status-btns,
+    .groups-list .group-icon-btns {
+        display: inline-flex;
+        align-items: stretch;
+    }
+    .groups-list .group-status-btns form { margin: 0; display: flex; }
+    .groups-list .group-status-btns .btn {
+        border-radius: 0;
+        min-width: 6.6rem;
+        white-space: nowrap;
+        font-weight: 600;
+    }
+    .groups-list .group-status-btns form:first-child .btn { border-top-left-radius: 0.375rem; border-bottom-left-radius: 0.375rem; }
+    .groups-list .group-status-btns form:last-child .btn { border-top-right-radius: 0.375rem; border-bottom-right-radius: 0.375rem; }
+    .groups-list .group-status-btns form + form .btn { margin-left: -1px; }
+    .groups-list .group-icon-btns .btn {
+        width: 2.05rem;
+        height: 2.05rem;
+        padding: 0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 0;
+    }
+    .groups-list .group-icon-btns .btn:first-child { border-top-left-radius: 0.375rem; border-bottom-left-radius: 0.375rem; }
+    .groups-list .group-icon-btns .btn:last-child { border-top-right-radius: 0.375rem; border-bottom-right-radius: 0.375rem; }
+    .groups-list .group-icon-btns .btn + .btn { margin-left: -1px; }
+    @media (max-width: 991.98px) {
+        .groups-list .group-actions-cell { min-width: 0; }
+        .groups-list .group-actions { flex-wrap: wrap; justify-content: flex-start; }
+    }
+</style>
+<div class="container-fluid px-4 py-3 groups-list">
     <div class="card shadow-sm border-0">
         <div class="card-header bg-primary text-white">
             <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
@@ -109,7 +150,7 @@
                                 <th class="fw-bold">Academic Year</th>
                                 <th class="fw-bold text-center">Students</th>
                                 <th class="fw-bold">Status</th>
-                                <th class="fw-bold text-end">Actions</th>
+                                <th class="fw-bold">Actions</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -148,9 +189,10 @@
                                             </span>
                                         <?php endif; ?>
                                     </td>
-                                    <td class="text-end">
-                                        <div class="btn-group" role="group">
+                                    <td class="group-actions-cell">
+                                        <div class="group-actions">
                                             <?php if ($memberCount > 0): ?>
+                                                <div class="group-status-btns">
                                                 <?php
                                                 $statusButtons = [
                                                     'Following' => ['btn-outline-success', $followingCount === $memberCount],
@@ -160,7 +202,7 @@
                                                 foreach ($statusButtons as $enrollStatus => $buttonMeta):
                                                     $already = $buttonMeta[1];
                                                 ?>
-                                            <form method="post" action="<?php echo APP_URL; ?>/groups/enrollment-status" class="d-inline" onsubmit="return confirm(<?php echo htmlspecialchars(json_encode('Set every student in ' . $group['name'] . ' to ' . $enrollStatus . '?'), ENT_QUOTES, 'UTF-8'); ?>);">
+                                            <form method="post" action="<?php echo APP_URL; ?>/groups/enrollment-status" onsubmit="return confirm(<?php echo htmlspecialchars(json_encode('Set every student in ' . $group['name'] . ' to ' . $enrollStatus . '?'), ENT_QUOTES, 'UTF-8'); ?>);">
                                                 <input type="hidden" name="id" value="<?php echo (int) $group['id']; ?>">
                                                 <input type="hidden" name="status" value="<?php echo htmlspecialchars($enrollStatus); ?>">
                                                 <input type="hidden" name="filter_department_id" value="<?php echo htmlspecialchars($selectedDepartment); ?>">
@@ -173,9 +215,11 @@
                                                 </button>
                                             </form>
                                                 <?php endforeach; ?>
+                                                </div>
                                             <?php endif; ?>
-                                            <a href="<?php echo APP_URL; ?>/groups/show?id=<?php echo urlencode($group['id']); ?>" 
-                                               class="btn btn-outline-primary btn-sm" 
+                                            <div class="group-icon-btns">
+                                            <a href="<?php echo APP_URL; ?>/groups/show?id=<?php echo urlencode($group['id']); ?>"
+                                               class="btn btn-outline-primary btn-sm"
                                                title="View Group">
                                                 <i class="fas fa-eye"></i>
                                             </a>
@@ -184,17 +228,18 @@
                                                title="Timetable">
                                                 <i class="fas fa-calendar-alt"></i>
                                             </a>
-                                            <a href="<?php echo APP_URL; ?>/groups/edit?id=<?php echo urlencode($group['id']); ?>" 
-                                               class="btn btn-outline-primary btn-sm" 
+                                            <a href="<?php echo APP_URL; ?>/groups/edit?id=<?php echo urlencode($group['id']); ?>"
+                                               class="btn btn-outline-primary btn-sm"
                                                title="Edit Group">
                                                 <i class="fas fa-edit"></i>
                                             </a>
-                                            <a href="<?php echo APP_URL; ?>/groups/delete?id=<?php echo urlencode($group['id']); ?>" 
-                                               class="btn btn-outline-danger btn-sm" 
+                                            <a href="<?php echo APP_URL; ?>/groups/delete?id=<?php echo urlencode($group['id']); ?>"
+                                               class="btn btn-outline-danger btn-sm"
                                                onclick="return confirm('Are you sure you want to delete this group? This will also remove all students from the group.');"
                                                title="Delete Group">
                                                 <i class="fas fa-trash"></i>
                                             </a>
+                                            </div>
                                         </div>
                                     </td>
                                 </tr>
