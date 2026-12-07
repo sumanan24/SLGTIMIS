@@ -764,7 +764,7 @@ class StudentController extends Controller {
         $registeredFrom = $this->filterDate($this->get('registered_from', ''));
         $registeredTo = $this->filterDate($this->get('registered_to', ''));
         $enrollStatus = trim((string) $this->get('enroll_status', ''));
-        if ($enrollStatus !== 'Following' && $enrollStatus !== 'Internship') {
+        if (!in_array($enrollStatus, ['Following', 'Internship', 'Completed'], true)) {
             $enrollStatus = '';
         }
 

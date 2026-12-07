@@ -379,9 +379,9 @@ foreach ($yearWiseStudents ?? [] as $yr) {
         <a class="dd-status-pill is-intern" href="<?php echo $h($stuUrl(['enroll_status' => 'Internship'])); ?>">
             Internship <strong><?php echo $n($internship['total'] ?? 0); ?></strong>
         </a>
-        <span class="dd-status-pill is-done">
+        <a class="dd-status-pill is-done" href="<?php echo $h($stuUrl(['enroll_status' => 'Completed'])); ?>">
             Completed <strong><?php echo $n($completed['total'] ?? 0); ?></strong>
-        </span>
+        </a>
         <span class="dd-status-pill">
             Current students <strong><?php echo $n($totalStudents ?? 0); ?></strong>
         </span>
@@ -457,7 +457,7 @@ foreach ($yearWiseStudents ?? [] as $yr) {
                                 <td class="num"><?php echo $linked($dept['following_part'], ['enroll_status' => 'Following', 'course_mode' => 'Part', 'department_id' => $deptId]); ?></td>
                                 <td class="num"><?php echo $linked($dept['internship_full'], ['enroll_status' => 'Internship', 'course_mode' => 'Full', 'department_id' => $deptId]); ?></td>
                                 <td class="num"><?php echo $linked($dept['internship_part'], ['enroll_status' => 'Internship', 'course_mode' => 'Part', 'department_id' => $deptId]); ?></td>
-                                <td class="num"><?php echo $n($dept['completed_total']); ?></td>
+                                <td class="num"><?php echo $linked($dept['completed_total'], ['enroll_status' => 'Completed', 'department_id' => $deptId]); ?></td>
                             </tr>
                         <?php endforeach; ?>
                     </tbody>

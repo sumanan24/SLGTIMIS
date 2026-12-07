@@ -123,10 +123,10 @@ class StudentModel extends Model {
         }
         $sql = "(SELECT MAX(se_reg.`student_enroll_date`) FROM `student_enroll` se_reg WHERE se_reg.`student_id` = s.`student_id`";
         $enrollStatus = trim((string) ($filters['enroll_status'] ?? ''));
-        if ($enrollStatus === 'Following' || $enrollStatus === 'Internship') {
+        if (in_array($enrollStatus, ['Following', 'Internship', 'Completed'], true)) {
             $sql .= " AND se_reg.`student_enroll_status` = '" . $enrollStatus . "'";
         } elseif (!empty($filters['current_enrollment'])) {
-            $sql .= " AND se_reg.`student_enroll_status` IN ('Following', 'Internship')";
+            $sql .= " AND se_reg.`student_enroll_status` IN ('Following', 'Internship', 'Completed')";
         }
         if ($from !== '') {
             $sql .= " AND se_reg.`student_enroll_date` >= '{$from}'";
@@ -158,6 +158,7 @@ class StudentModel extends Model {
         // so it never creates duplicate rows. Other callers keep the student ID order.
         $orderByYear = !empty($filters['order_academic_year_desc']);
         $sql = "SELECT DISTINCT s.*, " . $this->registrationDateSelect($filters)
+            . ", se.`student_enroll_status` AS enrollment_status"
             . ($orderByYear
                 ? ", (SELECT MAX(se_sort.`academic_year`) FROM `student_enroll` se_sort
                       WHERE se_sort.`student_id` = s.`student_id`) AS sort_academic_year"
@@ -175,7 +176,7 @@ class StudentModel extends Model {
             || $this->normalizeFilterDate($filters['registered_to'] ?? '') !== '';
 
         // Join with student_enroll if filtering by course, academic_year, course_mode, group, registration date, or current enrolment
-        if ($currentEnrollment || $hasRegistrationDate || !empty($filters['course_id']) || !empty($filters['academic_year']) || !empty($filters['course_mode']) || !empty($filters['group_id']) || in_array(trim((string) ($filters['enroll_status'] ?? '')), ['Following', 'Internship'], true)) {
+        if ($currentEnrollment || $hasRegistrationDate || !empty($filters['course_id']) || !empty($filters['academic_year']) || !empty($filters['course_mode']) || !empty($filters['group_id']) || in_array(trim((string) ($filters['enroll_status'] ?? '')), ['Following', 'Internship', 'Completed'], true)) {
             $joins[] = "LEFT JOIN `student_enroll` se ON s.student_id = se.student_id";
         }
         
@@ -279,10 +280,10 @@ class StudentModel extends Model {
             $types .= 's';
         }
 
-        // Same students the dashboard counts: Following and Internship only.
-        // enroll_status narrows that to one of the two when a dashboard link asks for it.
+        // Default list = Following + Internship + Completed.
+        // enroll_status can narrow to one of those three.
         $enrollStatus = trim((string) ($filters['enroll_status'] ?? ''));
-        if ($enrollStatus !== 'Following' && $enrollStatus !== 'Internship') {
+        if (!in_array($enrollStatus, ['Following', 'Internship', 'Completed'], true)) {
             $enrollStatus = '';
         }
         if ($enrollStatus !== '') {
@@ -290,7 +291,7 @@ class StudentModel extends Model {
             $params[] = $enrollStatus;
             $types .= 's';
         } elseif ($currentEnrollment) {
-            $conditions[] = "se.student_enroll_status IN ('Following', 'Internship')";
+            $conditions[] = "se.student_enroll_status IN ('Following', 'Internship', 'Completed')";
         }
 
         // NVQ level filter (Level 04 / 05). Matches both "4"/"04" style values in course.
@@ -479,16 +480,16 @@ class StudentModel extends Model {
         $params = [];
         $types = '';
         
-        // Same population as the dashboard total: Following + Internship,
-        // or one of those statuses when enroll_status is set.
+        // Default count = Following + Internship + Completed.
+        // enroll_status can narrow to one of those three.
         $joins[] = "INNER JOIN `student_enroll` se ON s.student_id = se.student_id";
         $enrollStatus = trim((string) ($filters['enroll_status'] ?? ''));
-        if ($enrollStatus === 'Following' || $enrollStatus === 'Internship') {
+        if (in_array($enrollStatus, ['Following', 'Internship', 'Completed'], true)) {
             $conditions[] = "se.student_enroll_status = ?";
             $params[] = $enrollStatus;
             $types .= 's';
         } else {
-            $conditions[] = "se.student_enroll_status IN ('Following', 'Internship')";
+            $conditions[] = "se.student_enroll_status IN ('Following', 'Internship', 'Completed')";
         }
         
         $nvqLevels = self::normalizeNvqLevelFilters($filters['nvq_levels'] ?? ($filters['nvq_level'] ?? []));

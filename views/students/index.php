@@ -135,7 +135,7 @@ $smsQuery = http_build_query(array_filter([
                     student<?php echo (int) $total === 1 ? '' : 's'; ?>
                 </span>
             </div>
-            <p class="stu-sub">Start with Following. Internship and Completed are one tap away.</p>
+            <p class="stu-sub">Tap Following, Internship or Completed to open that student list.</p>
         </div>
         <div class="stu-actions">
             <?php if (!empty($staff_whatsapp_header['url'])): ?>
@@ -226,10 +226,10 @@ $smsQuery = http_build_query(array_filter([
             <span class="num"><?php echo number_format((int) ($counts['Internship'] ?? 0)); ?></span>
             <span class="hint">On training</span>
         </a>
-        <a class="is-done" href="<?php echo htmlspecialchars(APP_URL . '/students?status=Active'); ?>" title="Completed students are not in this list. Current total opens Following and Internship together.">
+        <a class="is-done<?php echo $activeEnroll === 'Completed' ? ' is-active' : ''; ?>" href="<?php echo htmlspecialchars($focusUrl('Completed')); ?>">
             <span class="lbl">Completed</span>
             <span class="num"><?php echo number_format((int) ($counts['Completed'] ?? 0)); ?></span>
-            <span class="hint">Finished · shown for reference</span>
+            <span class="hint">Finished students</span>
         </a>
     </section>
 
@@ -456,7 +456,7 @@ $smsQuery = http_build_query(array_filter([
                 </div>
                 </details>
                 <div class="stu-filter-foot">
-                    <p class="stu-hint">Use the green Following card for the main student list.</p>
+                    <p class="stu-hint">Use the status cards above for Following, Internship or Completed.</p>
                     <div class="d-flex flex-wrap gap-2">
                         <a href="<?php echo APP_URL; ?>/students?status=Active&amp;enroll_status=Following" class="stu-btn stu-btn-ghost">Following only</a>
                         <button type="submit" class="stu-btn stu-btn-primary">
@@ -506,6 +506,7 @@ $smsQuery = http_build_query(array_filter([
                             <th>Student ID</th>
                             <th>Full name</th>
                             <th>Registration date</th>
+                            <th>Enrolment</th>
                             <th>Status</th>
                             <th>Conduct</th>
                             <th class="text-end">Actions</th>
@@ -546,6 +547,17 @@ $smsQuery = http_build_query(array_filter([
                                     $registeredTs = $registeredOn !== '' && $registeredOn !== '0000-00-00' ? strtotime($registeredOn) : false;
                                     echo $registeredTs ? htmlspecialchars(date('d M Y', $registeredTs)) : '—';
                                     ?>
+                                </td>
+                                <td>
+                                    <?php
+                                    $enrollLabel = trim((string) ($student['enrollment_status'] ?? ''));
+                                    $enrollTone = $enrollLabel === 'Following' ? 'ok' : ($enrollLabel === 'Internship' ? 'warn' : ($enrollLabel === 'Completed' ? 'info' : 'warn'));
+                                    ?>
+                                    <?php if ($enrollLabel !== ''): ?>
+                                        <span class="stu-status <?php echo $enrollTone; ?>"><?php echo htmlspecialchars($enrollLabel); ?></span>
+                                    <?php else: ?>
+                                        <span class="text-muted">—</span>
+                                    <?php endif; ?>
                                 </td>
                                 <td>
                                     <span class="stu-status <?php echo $statusClass; ?>">
@@ -1117,7 +1129,7 @@ function deselectAllColumns() {
                 <div class="modal-body">
                     <p class="small text-muted mb-3">
                         Choose filters below, then download either printable DL envelopes (220&nbsp;&times;&nbsp;110&nbsp;mm) or an A4 student name list PDF.
-                        Only current students (Following and Internship) are included.
+                        Following, Internship or Completed — matching the status card you selected.
                     </p>
                     <div class="mb-3">
                         <label class="form-label small fw-bold d-block mb-1">Download type</label>
