@@ -1333,6 +1333,155 @@ class StudentDeviceAttendanceModel extends Model {
         return $ok;
     }
 
+    /**
+     * Return existing finger_id, or generate/save a unique Person ID for the student.
+     * Rule: year last 2 digits + last 6 chars of student ID tail (e.g. 2024/EET/4EL01 → 244EL01).
+     */
+    public function ensureStudentFingerId(string $studentId, ?array &$usedPersonIds = null): ?string {
+        $studentId = trim($studentId);
+        if ($studentId === '') {
+            return null;
+        }
+        $this->ensureFingerIdColumn();
+
+        $stmt = $this->db->prepare('SELECT `finger_id` FROM `student` WHERE `student_id` = ? LIMIT 1');
+        if (!$stmt) {
+            return null;
+        }
+        $stmt->bind_param('s', $studentId);
+        $stmt->execute();
+        $res = $stmt->get_result();
+        $row = $res ? $res->fetch_assoc() : null;
+        $stmt->close();
+
+        $existing = trim((string) ($row['finger_id'] ?? ''));
+        if ($existing !== '') {
+            if (is_array($usedPersonIds)) {
+                $usedPersonIds[$existing] = true;
+            }
+            return $existing;
+        }
+
+        $base = self::generatePersonIdForStudentExport($studentId);
+        if ($base === null || $base === '') {
+            return null;
+        }
+
+        if (!is_array($usedPersonIds)) {
+            $usedPersonIds = $this->loadUsedFingerIds();
+        }
+
+        $personId = $base;
+        $n = 2;
+        while (isset($usedPersonIds[$personId])) {
+            $personId = $base . '-' . $n;
+            $n++;
+            if ($n > 500) {
+                return null;
+            }
+        }
+
+        // Also guard against another student already holding this ID.
+        $chk = $this->db->prepare('SELECT 1 FROM `student` WHERE `finger_id` = ? LIMIT 1');
+        if ($chk) {
+            while (true) {
+                $chk->bind_param('s', $personId);
+                $chk->execute();
+                $taken = $chk->get_result();
+                if (!$taken || $taken->num_rows === 0) {
+                    break;
+                }
+                $personId = $base . '-' . $n;
+                $n++;
+                if ($n > 500) {
+                    $chk->close();
+                    return null;
+                }
+            }
+            $chk->close();
+        }
+
+        if (!$this->setStudentFingerId($studentId, $personId)) {
+            return null;
+        }
+        $usedPersonIds[$personId] = true;
+        return $personId;
+    }
+
+    /** @return array<string, true> */
+    public function loadUsedFingerIds(): array {
+        $this->ensureFingerIdColumn();
+        $used = [];
+        $res = $this->db->query(
+            "SELECT `finger_id` FROM `student`
+             WHERE `finger_id` IS NOT NULL AND TRIM(`finger_id`) <> ''"
+        );
+        if ($res) {
+            while ($r = $res->fetch_assoc()) {
+                $fid = trim((string) ($r['finger_id'] ?? ''));
+                if ($fid !== '') {
+                    $used[$fid] = true;
+                }
+            }
+        }
+        return $used;
+    }
+
+    /**
+     * Assign missing finger IDs and build Hikvision person-import rows.
+     *
+     * @param list<array<string,mixed>> $students
+     * @return array{rows: list<array<string,string>>, created: int, reused: int}
+     */
+    public function assignFingerIdsAndBuildHikvisionRows(array $students): array {
+        $used = $this->loadUsedFingerIds();
+        $rows = [];
+        $created = 0;
+        $reused = 0;
+        $seen = [];
+
+        foreach ($students as $student) {
+            $sid = trim((string) ($student['student_id'] ?? ''));
+            if ($sid === '' || isset($seen[$sid])) {
+                continue;
+            }
+            $seen[$sid] = true;
+
+            $hadFinger = trim((string) ($student['finger_id'] ?? '')) !== '';
+            $personId = $this->ensureStudentFingerId($sid, $used);
+            if ($personId === null || $personId === '') {
+                continue;
+            }
+            if ($hadFinger) {
+                $reused++;
+            } else {
+                $created++;
+            }
+
+            $ini = trim((string) ($student['student_ininame'] ?? ''));
+            $full = trim((string) ($student['student_fullname'] ?? ''));
+            $name = $ini !== '' ? $ini : ($full !== '' ? $full : $sid);
+            $gender = strtolower(trim((string) ($student['student_gender'] ?? '')));
+            $genderCode = '';
+            if ($gender === 'male' || $gender === 'm') {
+                $genderCode = '1';
+            } elseif ($gender === 'female' || $gender === 'f') {
+                $genderCode = '2';
+            }
+
+            $rows[] = [
+                'student_id' => $sid,
+                'person_id' => $personId,
+                'person_name' => mb_strtoupper($name, 'UTF-8'),
+                'gender_code' => $genderCode,
+                'contact' => trim((string) ($student['student_phone'] ?? '')),
+                'email' => trim((string) ($student['student_email'] ?? '')),
+            ];
+        }
+
+        return ['rows' => $rows, 'created' => $created, 'reused' => $reused];
+    }
+
     /** @return list<array<string,mixed>> */
     public function listMachineUsers(int $limit = 200): array {
         $this->ensureTable();
@@ -2209,6 +2358,7 @@ class StudentDeviceAttendanceModel extends Model {
                     s.`student_phone`,
                     s.`student_email`,
                     s.`student_status`,
+                    s.`finger_id`,
                     se.`student_enroll_status`,
                     se.`academic_year`,
                     se.`course_mode`,
@@ -2269,9 +2419,9 @@ class StudentDeviceAttendanceModel extends Model {
             }
         }
 
+        $usedPersonIds = $this->loadUsedFingerIds();
         $out = [];
         $seenStudent = [];
-        $usedPersonIds = [];
         foreach ($raw as $r) {
             // Belt-and-suspenders: never export Inactive / Dropout / Graduated, etc.
             $stStatus = strtoupper(trim((string) ($r['student_status'] ?? '')));
@@ -2283,20 +2433,12 @@ class StudentDeviceAttendanceModel extends Model {
             if ($sid === '' || isset($seenStudent[$sid])) {
                 continue;
             }
+            $seenStudent[$sid] = true;
             $enrollYear = trim((string) ($r['academic_year'] ?? ''));
-            $personId = self::generatePersonIdForStudentExport($sid);
+            $personId = $this->ensureStudentFingerId($sid, $usedPersonIds);
             if ($personId === null || $personId === '') {
                 continue;
             }
-            // Keep Person ID unique within this export set.
-            $basePersonId = $personId;
-            $n = 2;
-            while (isset($usedPersonIds[$personId])) {
-                $personId = $basePersonId . '-' . $n;
-                $n++;
-            }
-            $usedPersonIds[$personId] = true;
-            $seenStudent[$sid] = true;
 
             $ini = trim((string) ($r['student_ininame'] ?? ''));
             $full = trim((string) ($r['student_fullname'] ?? ''));

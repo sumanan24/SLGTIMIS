@@ -19,6 +19,22 @@ $smsQuery = http_build_query(array_filter([
     'department_id' => $filters['department_id'] ?? '',
     'course_id' => $filters['course_id'] ?? '',
 ], 'strlen'));
+$fingerprintQuery = http_build_query(array_filter([
+    'search' => $filters['search'] ?? '',
+    'status' => $filters['status'] ?? '',
+    'gender' => $filters['gender'] ?? '',
+    'district' => $filters['district'] ?? '',
+    'department_id' => $filters['department_id'] ?? '',
+    'course_id' => $filters['course_id'] ?? '',
+    'academic_year' => $filters['academic_year'] ?? '',
+    'course_mode' => $filters['course_mode'] ?? '',
+    'enroll_status' => $filters['enroll_status'] ?? '',
+    'group_id' => $filters['group_id'] ?? '',
+    'language' => $filters['language'] ?? '',
+    'registration_fee' => $filters['registration_fee'] ?? '',
+    'registered_from' => $filters['registered_from'] ?? '',
+    'registered_to' => $filters['registered_to'] ?? '',
+], 'strlen'));
 ?>
 <style>
 .stu-page { --stu-navy:#0b2545; --stu-ink:#1e293b; --stu-muted:#64748b; --stu-line:#dbe4f0; --stu-soft:#f5f8fd; --stu-accent:#1d4ed8; color:var(--stu-ink); }
@@ -162,6 +178,7 @@ $smsQuery = http_build_query(array_filter([
                 <ul class="dropdown-menu dropdown-menu-end">
                     <?php if (isset($canExport) && $canExport): ?>
                     <li><button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#exportModal"><i class="fas fa-file-excel me-2 text-success"></i>Export to Excel</button></li>
+                    <li><a class="dropdown-item" href="<?php echo APP_URL; ?>/students/export-fingerprint-excel<?php echo $fingerprintQuery !== '' ? '?' . $fingerprintQuery : ''; ?>" onclick="return confirm('Create missing finger IDs for the current student filters and download the Hikvision Person Excel?');"><i class="fas fa-fingerprint me-2 text-success"></i>Finger ID Excel (Hikvision)</a></li>
                     <li><button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#envelopeModal"><i class="fas fa-envelope me-2 text-warning"></i>Envelopes / Name list</button></li>
                     <li><button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#callingLetterModal"><i class="fas fa-file-alt me-2"></i>Calling letters</button></li>
                     <li><a class="dropdown-item" href="<?php echo APP_URL; ?>/students/bulk-sms<?php echo $smsQuery !== '' ? '?' . $smsQuery : ''; ?>"><i class="fas fa-sms me-2 text-info"></i>Bulk SMS</a></li>

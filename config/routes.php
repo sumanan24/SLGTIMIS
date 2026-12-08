@@ -76,6 +76,7 @@ return [
     'students/import-images' => 'StudentController@importImages',
     'students/upload-images' => 'StudentController@uploadImages',
     'students/export-excel' => 'StudentController@exportExcel',
+    'students/export-fingerprint-excel' => 'StudentController@exportFingerprintExcel',
     'students/envelopes' => 'StudentController@envelopes',
     'students/name-list' => 'StudentController@studentNameList',
     'students/calling-letters' => 'StudentController@callingLetters',

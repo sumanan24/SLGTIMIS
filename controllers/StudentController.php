@@ -5505,6 +5505,121 @@ class StudentController extends Controller {
         exit;
     }
 
+    /**
+     * Create missing finger IDs (Person ID) for filtered students and download
+     * Hikvision person-import Excel (Person ID, Organization, Name, Gender, …).
+     */
+    public function exportFingerprintExcel() {
+        if (!isset($_SESSION['user_id'])) {
+            $this->redirect('login');
+            return;
+        }
+
+        require_once BASE_PATH . '/models/UserModel.php';
+        $userModel = new UserModel();
+        $userRole = $userModel->getUserRole($_SESSION['user_id']);
+        $isSAO = $userModel->isSAO($_SESSION['user_id']);
+        $isADM = ($userRole === 'ADM');
+        $isHOD = $this->isHOD();
+
+        if (!$isADM && !$isSAO && !$isHOD) {
+            $_SESSION['error'] = 'Access denied. Only ADM, SAO, and HOD users can export fingerprint Excel.';
+            $this->redirect('students');
+            return;
+        }
+
+        $hodDepartmentId = $this->getHODDepartment();
+        if ($isHOD && !$hodDepartmentId) {
+            $_SESSION['error'] = 'Your account has no department assigned. Please contact the administrator.';
+            $this->redirect('students');
+            return;
+        }
+
+        $exportCanViewInactive = $isADM || $isSAO;
+        $exportStatus = $exportCanViewInactive
+            ? $this->get('status', $this->post('status', ''))
+            : 'Active';
+        if ($exportStatus === '') {
+            $exportStatus = 'Active';
+        }
+
+        $filters = [
+            'search' => $this->get('search', $this->post('search', '')),
+            'status' => $exportStatus,
+            'district' => $this->get('district', $this->post('district', '')),
+            'gender' => $this->get('gender', $this->post('gender', '')),
+            'department_id' => $hodDepartmentId ? $hodDepartmentId : $this->get('department_id', $this->post('department_id', '')),
+            'course_id' => $this->get('course_id', $this->post('course_id', '')),
+            'academic_year' => $this->get('academic_year', $this->post('academic_year', '')),
+            'group_id' => $this->get('group_id', $this->post('group_id', '')),
+            'course_mode' => $this->get('course_mode', $this->post('course_mode', '')),
+            'enroll_status' => $this->get('enroll_status', $this->post('enroll_status', '')),
+            'language' => $this->get('language', $this->post('language', '')),
+            'registration_fee' => $this->get('registration_fee', $this->post('registration_fee', '')),
+            'registered_from' => $this->filterDate($this->get('registered_from', $this->post('registered_from', ''))),
+            'registered_to' => $this->filterDate($this->get('registered_to', $this->post('registered_to', ''))),
+            'current_enrollment' => true,
+            'order_academic_year_desc' => true,
+        ];
+        if (!$exportCanViewInactive) {
+            $filters['status'] = 'Active';
+        }
+
+        @set_time_limit(180);
+        $studentModel = $this->model('StudentModel');
+        $students = $studentModel->getStudents(1, 20000, $filters);
+        if ($students === []) {
+            $_SESSION['error'] = 'No students found for the current filters.';
+            $this->redirect('students');
+            return;
+        }
+
+        require_once BASE_PATH . '/models/StudentDeviceAttendanceModel.php';
+        $deviceModel = new StudentDeviceAttendanceModel();
+        $built = $deviceModel->assignFingerIdsAndBuildHikvisionRows($students);
+        $people = $built['rows'];
+        if ($people === []) {
+            $_SESSION['error'] = 'Could not create Person IDs for the selected students.';
+            $this->redirect('students');
+            return;
+        }
+
+        $headers = [
+            'Person ID',
+            'Organization',
+            'Person Name',
+            'Gender',
+            'Contact',
+            'Email',
+            'Effective Time',
+            'Expiry Time',
+            'Card No.',
+            'Room No.',
+            'Floor No.',
+        ];
+        $rows = [];
+        foreach ($people as $s) {
+            $rows[] = [
+                (string) ($s['person_id'] ?? ''),
+                'SLGTI',
+                (string) ($s['person_name'] ?? ''),
+                (string) ($s['gender_code'] ?? ''),
+                (string) ($s['contact'] ?? ''),
+                (string) ($s['email'] ?? ''),
+                '',
+                '',
+                '',
+                '',
+                '',
+            ];
+        }
+
+        $baseName = 'student_fingerprint_person_ids_' . date('Y-m-d_His');
+        require_once BASE_PATH . '/helpers/SimpleTableXlsx.php';
+        SimpleTableXlsx::stream($baseName . '.xlsx', $headers, $rows, 'Students');
+        exit;
+    }
+
     /** Same audience as Excel / envelopes / bulk SMS (ADM, SAO, HOD). */
     private function requireIntakeChecklistAccess(): bool {
         if (!isset($_SESSION['user_id'])) {
