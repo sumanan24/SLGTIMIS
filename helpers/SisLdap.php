@@ -309,12 +309,13 @@ class SisLdap
     }
 
     /**
-     * @return list<array{user_id:int,username:string,name:string,department:string,type:string}>
+     * @return list<array{user_id:int,username:string,wifi_username:string,name:string,department:string,type:string,initial_password:?string}>
      */
     public static function activeAccounts(): array
     {
         $db = Database::getInstance();
         $sql = "SELECT u.`user_id`, u.`user_name`, u.`user_table`,
+                    COALESCE(NULLIF(s.`student_nic`, ''), '') AS student_nic,
                     CASE
                         WHEN u.`user_table` = 'student' THEN COALESCE(NULLIF(s.`student_fullname`, ''), u.`user_name`)
                         ELSE COALESCE(NULLIF(st.`staff_name`, ''), u.`user_name`)
@@ -355,13 +356,18 @@ class SisLdap
                 if ($type !== 'student' && $type !== 'staff') {
                     continue;
                 }
+                $username = (string) ($row['user_name'] ?? '');
+                $nic = trim((string) ($row['student_nic'] ?? ''));
                 $seen[$userId] = true;
                 $rows[] = [
                     'user_id' => $userId,
-                    'username' => (string) ($row['user_name'] ?? ''),
+                    'username' => $username,
+                    // eduroam Wi-Fi identity is the SIS username with no realm suffix.
+                    'wifi_username' => $username,
                     'name' => (string) ($row['display_name'] ?? ''),
                     'department' => (string) ($row['department_name'] ?? ''),
                     'type' => $type,
+                    'initial_password' => ($type === 'student' && $nic !== '') ? $nic : null,
                 ];
             }
         }

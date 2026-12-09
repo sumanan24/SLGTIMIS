@@ -25,12 +25,25 @@ $statusLabel = [
     'missing' => 'Missing from LDAP',
     'unavailable' => 'LDAP unavailable',
 ];
+$eduroamHelpUrl = rtrim(APP_URL, '/') . '/eduroam';
 ?>
+<style>
+.ldap-wifi-box { background:#f5f8fd; border:1px solid #dbe4f0; border-radius:.65rem; padding:.85rem 1rem; margin-bottom:1rem; }
+.ldap-wifi-box h5 { margin:0 0 .35rem; font-size:.95rem; font-weight:700; color:#0b2545; }
+.ldap-wifi-box p, .ldap-wifi-box li { margin:0; font-size:.82rem; color:#475569; }
+.ldap-wifi-box ul { margin:.35rem 0 0; padding-left:1.1rem; }
+.ldap-cred code { font-size:.8rem; user-select:all; }
+.ldap-pass-hint { font-size:.78rem; color:#64748b; }
+.ldap-cred-out { background:#0b2545; color:#fff; border-radius:.55rem; padding:.85rem 1rem; font-family:ui-monospace,Menlo,Consolas,monospace; font-size:.86rem; }
+.ldap-cred-out .lbl { color:#93c5fd; font-size:.72rem; text-transform:uppercase; letter-spacing:.04em; display:block; margin-bottom:.15rem; }
+.ldap-cred-out .row-cred { margin-bottom:.55rem; }
+.ldap-cred-out .row-cred:last-child { margin-bottom:0; }
+</style>
 <div class="container-fluid px-3 px-lg-4 py-3">
     <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
         <div>
-            <h4 class="mb-1 fw-bold">Central LDAP identity</h4>
-            <p class="text-muted small mb-0">When someone changes a password in SIS, that password is written to LDAP. Moodle and RADIUS authentication then use the directory. RADIUS accounting does not keep a separate password.</p>
+            <h4 class="mb-1 fw-bold">eduroam / LDAP identity</h4>
+            <p class="text-muted small mb-0">When someone changes a password in SIS, that password is written to LDAP. Moodle and RADIUS (eduroam Wi‑Fi) then use the directory. Stored passwords cannot be read back — use Reset to set a new one and show it once.</p>
         </div>
         <div class="d-flex flex-wrap gap-2">
             <form method="post" action="<?php echo APP_URL; ?>/admin/ldap-sync?<?php echo $e($q(['page' => $pageNo])); ?>">
@@ -143,6 +156,17 @@ $statusLabel = [
         </div>
     <?php endif; ?>
 
+    <div class="ldap-wifi-box">
+        <h5><i class="fas fa-wifi me-1"></i>eduroam Wi‑Fi credentials</h5>
+        <ul>
+            <li><strong>Network:</strong> <code>eduroam</code></li>
+            <li><strong>Username:</strong> SIS username exactly (keep slashes; do <em>not</em> add <code>@slgti.ac.lk</code>)</li>
+            <li><strong>Password:</strong> same as the SIS login password after it is synced to LDAP</li>
+            <li><strong>Students (first login):</strong> username and first password are usually the NIC until they change it</li>
+            <li><strong>Method:</strong> EAP-TTLS + PAP — see <a href="<?php echo $e($eduroamHelpUrl); ?>" target="_blank" rel="noopener">setup guide</a></li>
+        </ul>
+    </div>
+
     <form method="get" action="<?php echo APP_URL; ?>/admin/ldap-sync" class="row g-2 align-items-end mb-3">
         <div class="col-md-3">
             <label class="form-label small fw-semibold" for="q">User</label>
@@ -184,24 +208,58 @@ $statusLabel = [
         <table class="table table-sm align-middle mb-0">
             <thead class="table-light">
                 <tr>
-                    <th>Username</th>
                     <th>Name</th>
+                    <th>eduroam username</th>
+                    <th>Wi‑Fi password</th>
                     <th>Department</th>
                     <th>Type</th>
                     <th>LDAP status</th>
+                    <th class="text-end">Actions</th>
                 </tr>
             </thead>
             <tbody>
                 <?php if ($rows === []): ?>
-                    <tr><td colspan="5" class="text-center text-muted py-4">No accounts match these filters.</td></tr>
+                    <tr><td colspan="7" class="text-center text-muted py-4">No accounts match these filters.</td></tr>
                 <?php else: ?>
-                    <?php foreach ($rows as $row): ?>
+                    <?php foreach ($rows as $row):
+                        $wifiUser = (string) ($row['wifi_username'] ?? $row['username'] ?? '');
+                        $initial = trim((string) ($row['initial_password'] ?? ''));
+                        $type = (string) ($row['type'] ?? '');
+                        $status = (string) ($row['status'] ?? '');
+                    ?>
                         <tr>
-                            <td><code><?php echo $e($row['username'] ?? ''); ?></code></td>
                             <td><?php echo $e($row['name'] ?? ''); ?></td>
+                            <td class="ldap-cred">
+                                <code title="Copy into the eduroam username field"><?php echo $e($wifiUser); ?></code>
+                                <button type="button" class="btn btn-link btn-sm p-0 ms-1 ldap-copy" data-copy="<?php echo $e($wifiUser); ?>" title="Copy username">Copy</button>
+                            </td>
+                            <td>
+                                <?php if ($status === 'match'): ?>
+                                    <span class="ldap-pass-hint">Set in directory · same as SIS login<br>(value cannot be shown — reset to issue a new one)</span>
+                                <?php elseif ($status === 'waiting'): ?>
+                                    <span class="ldap-pass-hint text-warning">No directory password yet — reset to enable Wi‑Fi</span>
+                                    <?php if ($type === 'student' && $initial !== ''): ?>
+                                        <div class="small mt-1">First password hint (NIC): <code><?php echo $e($initial); ?></code></div>
+                                    <?php endif; ?>
+                                <?php elseif ($status === 'missing'): ?>
+                                    <span class="ldap-pass-hint text-danger">Account missing from LDAP — sync missing, then reset password</span>
+                                <?php else: ?>
+                                    <span class="ldap-pass-hint">LDAP unavailable</span>
+                                <?php endif; ?>
+                            </td>
                             <td><?php echo $e(($row['department'] ?? '') !== '' ? $row['department'] : '—'); ?></td>
-                            <td><?php echo $e(ucfirst((string) ($row['type'] ?? ''))); ?></td>
-                            <td><?php echo $e($statusLabel[$row['status'] ?? ''] ?? (string) ($row['status'] ?? '')); ?></td>
+                            <td><?php echo $e(ucfirst($type)); ?></td>
+                            <td><?php echo $e($statusLabel[$status] ?? $status); ?></td>
+                            <td class="text-end text-nowrap">
+                                <button type="button"
+                                    class="btn btn-sm btn-outline-primary ldap-reset-btn"
+                                    data-user-id="<?php echo (int) ($row['user_id'] ?? 0); ?>"
+                                    data-username="<?php echo $e($wifiUser); ?>"
+                                    data-type="<?php echo $e($type); ?>"
+                                    data-nic="<?php echo $e($initial); ?>">
+                                    Reset password
+                                </button>
+                            </td>
                         </tr>
                     <?php endforeach; ?>
                 <?php endif; ?>
@@ -221,3 +279,178 @@ $statusLabel = [
         </span>
     </div>
 </div>
+
+<div class="modal fade" id="ldapResetModal" tabindex="-1" aria-labelledby="ldapResetModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="ldapResetModalLabel">Reset eduroam / SIS password</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form id="ldapResetForm">
+                <div class="modal-body">
+                    <p class="small mb-3">Sets the same new password for <strong id="ldapResetUsername"></strong> in SIS and LDAP (eduroam Wi‑Fi).</p>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold" for="ldapResetMode">How to set password</label>
+                        <select class="form-select form-select-sm" id="ldapResetMode" name="mode">
+                            <option value="custom">Enter a custom password</option>
+                            <option value="generate">Generate a random password</option>
+                            <option value="nic" id="ldapResetNicOption">Reset to student NIC</option>
+                        </select>
+                    </div>
+                    <div class="mb-3" id="ldapCustomPasswordWrap">
+                        <label class="form-label small fw-semibold" for="ldapNewPassword">New password</label>
+                        <input type="text" class="form-control form-control-sm" id="ldapNewPassword" name="new_password" minlength="6" autocomplete="new-password" placeholder="Minimum 6 characters">
+                        <div class="form-text">Shown in plain text so you can tell the user. They should change it after connecting.</div>
+                    </div>
+                    <div class="alert alert-warning py-2 small mb-0" id="ldapNicHint" style="display:none;"></div>
+                    <input type="hidden" id="ldapResetUserId" name="user_id" value="">
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary btn-sm" id="ldapResetSubmit">Reset &amp; show password</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="ldapCredModal" tabindex="-1" aria-labelledby="ldapCredModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title" id="ldapCredModalLabel">Give these eduroam details to the user</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small text-muted">This password is shown only now. It cannot be read from LDAP later.</p>
+                <div class="ldap-cred-out" id="ldapCredBox">
+                    <div class="row-cred"><span class="lbl">Network</span><span id="ldapCredNetwork">eduroam</span></div>
+                    <div class="row-cred"><span class="lbl">Username</span><span id="ldapCredUser"></span></div>
+                    <div class="row-cred"><span class="lbl">Password</span><span id="ldapCredPass"></span></div>
+                </div>
+                <button type="button" class="btn btn-outline-secondary btn-sm mt-3" id="ldapCopyCreds">Copy all</button>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-success btn-sm" data-bs-dismiss="modal" onclick="location.reload()">Done</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    const resetModalEl = document.getElementById('ldapResetModal');
+    const credModalEl = document.getElementById('ldapCredModal');
+    if (!resetModalEl || !credModalEl) return;
+
+    const resetModal = new bootstrap.Modal(resetModalEl);
+    const credModal = new bootstrap.Modal(credModalEl);
+    const modeSelect = document.getElementById('ldapResetMode');
+    const customWrap = document.getElementById('ldapCustomPasswordWrap');
+    const nicOption = document.getElementById('ldapResetNicOption');
+    const nicHint = document.getElementById('ldapNicHint');
+    const passwordInput = document.getElementById('ldapNewPassword');
+    let currentNic = '';
+
+    function syncModeUi() {
+        const mode = modeSelect.value;
+        customWrap.style.display = mode === 'custom' ? '' : 'none';
+        passwordInput.required = mode === 'custom';
+        if (mode === 'nic' && currentNic) {
+            nicHint.style.display = '';
+            nicHint.textContent = 'Password will be reset to NIC: ' + currentNic;
+        } else if (mode === 'generate') {
+            nicHint.style.display = '';
+            nicHint.textContent = 'A random 10-character password will be created and shown once.';
+        } else {
+            nicHint.style.display = 'none';
+        }
+    }
+    modeSelect.addEventListener('change', syncModeUi);
+
+    document.querySelectorAll('.ldap-copy').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            const text = this.getAttribute('data-copy') || '';
+            if (!text) return;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text).then(function () {
+                    btn.textContent = 'Copied';
+                    setTimeout(function () { btn.textContent = 'Copy'; }, 1200);
+                });
+            }
+        });
+    });
+
+    document.querySelectorAll('.ldap-reset-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            document.getElementById('ldapResetUserId').value = this.dataset.userId || '';
+            document.getElementById('ldapResetUsername').textContent = this.dataset.username || '';
+            currentNic = this.dataset.nic || '';
+            const isStudent = (this.dataset.type || '') === 'student' && currentNic !== '';
+            nicOption.disabled = !isStudent;
+            nicOption.hidden = !isStudent;
+            modeSelect.value = 'custom';
+            passwordInput.value = '';
+            syncModeUi();
+            resetModal.show();
+        });
+    });
+
+    document.getElementById('ldapResetForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        const userId = document.getElementById('ldapResetUserId').value;
+        const mode = modeSelect.value;
+        const body = new URLSearchParams();
+        body.set('user_id', userId);
+        body.set('mode', mode);
+        if (mode === 'custom') {
+            const pw = passwordInput.value || '';
+            if (pw.length < 6) {
+                alert('Password must be at least 6 characters.');
+                return;
+            }
+            body.set('new_password', pw);
+        }
+
+        const submitBtn = document.getElementById('ldapResetSubmit');
+        submitBtn.disabled = true;
+        fetch('<?php echo APP_URL; ?>/admin/reset-password', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: body.toString()
+        })
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+            submitBtn.disabled = false;
+            if (!data.success) {
+                alert(data.message || 'Reset failed');
+                return;
+            }
+            resetModal.hide();
+            document.getElementById('ldapCredNetwork').textContent = data.network || 'eduroam';
+            document.getElementById('ldapCredUser').textContent = data.wifi_username || '';
+            document.getElementById('ldapCredPass').textContent = data.wifi_password || '';
+            credModal.show();
+        })
+        .catch(function () {
+            submitBtn.disabled = false;
+            alert('Could not reset the password. Check the network and try again.');
+        });
+    });
+
+    document.getElementById('ldapCopyCreds').addEventListener('click', function () {
+        const text = [
+            'Network: ' + (document.getElementById('ldapCredNetwork').textContent || 'eduroam'),
+            'Username: ' + (document.getElementById('ldapCredUser').textContent || ''),
+            'Password: ' + (document.getElementById('ldapCredPass').textContent || '')
+        ].join('\n');
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text);
+            this.textContent = 'Copied';
+            const btn = this;
+            setTimeout(function () { btn.textContent = 'Copy all'; }, 1200);
+        }
+    });
+})();
+</script>

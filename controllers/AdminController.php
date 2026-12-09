@@ -149,7 +149,7 @@ class AdminController extends Controller {
     }
     
     /**
-     * Reset user password (AJAX)
+     * Reset user password (AJAX). Also writes the plain password to LDAP for eduroam.
      */
     public function resetPassword() {
         if (!$this->checkAdmin()) {
@@ -162,20 +162,15 @@ class AdminController extends Controller {
             return;
         }
         
-        $userId = $this->post('user_id');
-        $newPassword = $this->post('new_password');
+        $userId = (int) $this->post('user_id');
+        $mode = strtolower(trim((string) $this->post('mode', 'custom')));
+        $newPassword = (string) $this->post('new_password', '');
         
-        if (empty($userId) || empty($newPassword)) {
-            $this->json(['success' => false, 'message' => 'User ID and new password are required'], 400);
+        if ($userId <= 0) {
+            $this->json(['success' => false, 'message' => 'User ID is required'], 400);
             return;
         }
-        
-        // Validate password strength (minimum 6 characters)
-        if (strlen($newPassword) < 6) {
-            $this->json(['success' => false, 'message' => 'Password must be at least 6 characters long'], 400);
-            return;
-        }
-        
+
         require_once BASE_PATH . '/models/UserModel.php';
         require_once BASE_PATH . '/core/ActivityLogger.php';
         
@@ -189,25 +184,56 @@ class AdminController extends Controller {
                 $this->json(['success' => false, 'message' => 'User not found'], 404);
                 return;
             }
+
+            $username = trim((string) ($user['user_name'] ?? ''));
+            $userTable = (string) ($user['user_table'] ?? '');
+
+            if ($mode === 'nic') {
+                if ($userTable !== 'student') {
+                    $this->json(['success' => false, 'message' => 'NIC reset is only for student accounts'], 400);
+                    return;
+                }
+                $newPassword = $this->studentNicForUser($user);
+                if ($newPassword === '') {
+                    $this->json(['success' => false, 'message' => 'Student NIC was not found'], 400);
+                    return;
+                }
+            } elseif ($mode === 'generate') {
+                $newPassword = $this->generateWifiPassword();
+            }
+
+            if ($newPassword === '') {
+                $this->json(['success' => false, 'message' => 'User ID and new password are required'], 400);
+                return;
+            }
+            
+            // Validate password strength (minimum 6 characters)
+            if (strlen($newPassword) < 6) {
+                $this->json(['success' => false, 'message' => 'Password must be at least 6 characters long'], 400);
+                return;
+            }
             
             $passwordHash = password_hash($newPassword, PASSWORD_DEFAULT);
             $result = $userModel->resetPassword($userId, $passwordHash, $_SESSION['user_id']);
             
             if ($result) {
                 require_once BASE_PATH . '/helpers/SisLdap.php';
-                SisLdap::syncPasswordForUserId((int) $userId, (string) $newPassword);
+                SisLdap::syncPasswordForUserId($userId, $newPassword);
                 // Log the action
                 $activityLogger->log(
                     'password_reset',
-                    "Password reset by admin",
+                    'Password reset by admin (eduroam / SIS)',
                     'success',
                     $userId,
-                    $user['user_name']
+                    $username
                 );
                 
                 $this->json([
                     'success' => true,
-                    'message' => 'Password reset successfully'
+                    'message' => 'Password reset for SIS login and eduroam Wi‑Fi',
+                    'wifi_username' => $username,
+                    'wifi_password' => $newPassword,
+                    'network' => 'eduroam',
                 ]);
             } else {
                 $this->json(['success' => false, 'message' => 'Failed to reset password'], 500);
@@ -215,6 +241,40 @@ class AdminController extends Controller {
         } catch (Exception $e) {
             $this->json(['success' => false, 'message' => 'Error: ' . $e->getMessage()], 500);
         }
+    }
+
+    /** @param array<string,mixed> $user */
+    private function studentNicForUser(array $user): string
+    {
+        $username = trim((string) ($user['user_name'] ?? ''));
+        if ($username === '') {
+            return '';
+        }
+        $db = Database::getInstance();
+        $stmt = $db->prepare(
+            "SELECT `student_nic` FROM `student`
+             WHERE `student_id` = ? OR `student_nic` = ?
+             LIMIT 1"
+        );
+        if (!$stmt) {
+            return '';
+        }
+        $stmt->bind_param('ss', $username, $username);
+        $stmt->execute();
+        $row = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+        return trim((string) ($row['student_nic'] ?? ''));
+    }
+
+    private function generateWifiPassword(int $length = 10): string
+    {
+        $alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+        $max = strlen($alphabet) - 1;
+        $out = '';
+        for ($i = 0; $i < $length; $i++) {
+            $out .= $alphabet[random_int(0, $max)];
+        }
+        return $out;
     }
     
     /**
