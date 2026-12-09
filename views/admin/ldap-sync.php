@@ -28,22 +28,83 @@ $statusLabel = [
 $eduroamHelpUrl = rtrim(APP_URL, '/') . '/eduroam';
 ?>
 <style>
-.ldap-wifi-box { background:#f5f8fd; border:1px solid #dbe4f0; border-radius:.65rem; padding:.85rem 1rem; margin-bottom:1rem; }
-.ldap-wifi-box h5 { margin:0 0 .35rem; font-size:.95rem; font-weight:700; color:#0b2545; }
-.ldap-wifi-box p, .ldap-wifi-box li { margin:0; font-size:.82rem; color:#475569; }
-.ldap-wifi-box ul { margin:.35rem 0 0; padding-left:1.1rem; }
-.ldap-cred code { font-size:.8rem; user-select:all; }
-.ldap-pass-hint { font-size:.78rem; color:#64748b; }
-.ldap-cred-out { background:#0b2545; color:#fff; border-radius:.55rem; padding:.85rem 1rem; font-family:ui-monospace,Menlo,Consolas,monospace; font-size:.86rem; }
-.ldap-cred-out .lbl { color:#93c5fd; font-size:.72rem; text-transform:uppercase; letter-spacing:.04em; display:block; margin-bottom:.15rem; }
-.ldap-cred-out .row-cred { margin-bottom:.55rem; }
-.ldap-cred-out .row-cred:last-child { margin-bottom:0; }
+.ldap-page { --ldap-navy:#0b2545; --ldap-ink:#1e293b; --ldap-muted:#64748b; --ldap-line:#dbe4f0; --ldap-soft:#f5f8fd; --ldap-accent:#1d4ed8; --ldap-ok:#166534; --ldap-warn:#92400e; --ldap-danger:#b91c1c; color:var(--ldap-ink); }
+.ldap-wifi-box { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); gap:1rem; align-items:stretch; background:linear-gradient(135deg,#f5f8fd 0%,#eef4fb 100%); border:1px solid var(--ldap-line); border-radius:.75rem; padding:1rem 1.1rem; margin-bottom:1rem; }
+.ldap-wifi-box h5 { margin:0 0 .45rem; font-size:.98rem; font-weight:700; color:var(--ldap-navy); display:flex; align-items:center; gap:.45rem; }
+.ldap-wifi-box p, .ldap-wifi-box li { margin:0; font-size:.82rem; color:#475569; line-height:1.45; }
+.ldap-wifi-box ul { margin:.4rem 0 0; padding-left:1.1rem; }
+.ldap-wifi-spec { display:grid; gap:.45rem; align-content:start; }
+.ldap-wifi-spec .spec { display:grid; grid-template-columns:7.5rem minmax(0,1fr); gap:.5rem; align-items:center; background:#fff; border:1px solid var(--ldap-line); border-radius:.5rem; padding:.45rem .65rem; }
+.ldap-wifi-spec .spec span { font-size:.72rem; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:var(--ldap-muted); }
+.ldap-wifi-spec .spec code, .ldap-wifi-spec .spec strong { font-size:.84rem; color:var(--ldap-navy); word-break:break-all; }
+.ldap-table { width:100%; border-collapse:separate; border-spacing:0; margin:0; font-size:.86rem; }
+.ldap-table thead th { background:var(--ldap-navy); color:#fff; font-size:.68rem; font-weight:700; letter-spacing:.04em; text-transform:uppercase; padding:.7rem .8rem; white-space:nowrap; border:0; vertical-align:middle; }
+.ldap-table tbody td { padding:.7rem .8rem; border-bottom:1px solid #eef2f7; vertical-align:middle; }
+.ldap-table tbody tr:hover td { background:#f8fbff; }
+.ldap-user { display:flex; flex-direction:column; gap:.15rem; min-width:10rem; }
+.ldap-user .name { font-weight:650; color:var(--ldap-ink); line-height:1.25; }
+.ldap-user .meta { font-size:.75rem; color:var(--ldap-muted); }
+.ldap-cred { display:flex; align-items:center; gap:.45rem; flex-wrap:wrap; min-width:11rem; }
+.ldap-cred code { display:inline-block; max-width:16rem; padding:.28rem .5rem; background:var(--ldap-soft); border:1px solid var(--ldap-line); border-radius:.4rem; font-size:.8rem; color:var(--ldap-accent); user-select:all; word-break:break-all; }
+.ldap-copy { border:1px solid var(--ldap-line); background:#fff; color:var(--ldap-navy); border-radius:.35rem; font-size:.72rem; font-weight:650; padding:.2rem .45rem; line-height:1.2; }
+.ldap-copy:hover { background:var(--ldap-soft); }
+.ldap-pass-cell { min-width:14rem; max-width:18rem; }
+.ldap-pass-hint { display:flex; flex-direction:column; gap:.25rem; font-size:.78rem; color:var(--ldap-muted); line-height:1.35; }
+.ldap-pass-hint .pill { display:inline-flex; align-items:center; width:fit-content; gap:.3rem; padding:.18rem .5rem; border-radius:.35rem; font-size:.72rem; font-weight:700; }
+.ldap-pass-hint .pill.ok { background:#dcfce7; color:var(--ldap-ok); }
+.ldap-pass-hint .pill.warn { background:#fef3c7; color:var(--ldap-warn); }
+.ldap-pass-hint .pill.danger { background:#fee2e2; color:var(--ldap-danger); }
+.ldap-pass-hint .nic { font-size:.75rem; }
+.ldap-pass-hint .nic code { font-size:.75rem; background:#fff7ed; border:1px solid #fed7aa; border-radius:.3rem; padding:.1rem .35rem; }
+.ldap-status { display:inline-flex; align-items:center; padding:.2rem .5rem; border-radius:.35rem; font-size:.72rem; font-weight:700; background:#eef2f7; color:#334155; white-space:nowrap; }
+.ldap-status.match { background:#dcfce7; color:var(--ldap-ok); }
+.ldap-status.waiting { background:#fef3c7; color:var(--ldap-warn); }
+.ldap-status.missing { background:#fee2e2; color:var(--ldap-danger); }
+.ldap-actions { text-align:right; white-space:nowrap; }
+.ldap-btn-change { display:inline-flex; align-items:center; justify-content:center; gap:.4rem; min-height:2rem; padding:.35rem .75rem; border:0; border-radius:.45rem; background:var(--ldap-navy); color:#fff; font-size:.78rem; font-weight:650; }
+.ldap-btn-change:hover { background:#163a66; color:#fff; }
+.ldap-modal .modal-content { border:1px solid var(--ldap-line); border-radius:.8rem; overflow:hidden; }
+.ldap-modal .modal-header { background:var(--ldap-navy); color:#fff; border-bottom:0; padding:.9rem 1.1rem; align-items:center; }
+.ldap-modal .modal-title { font-size:1rem; font-weight:700; display:flex; align-items:center; gap:.45rem; margin:0; }
+.ldap-modal .modal-header .btn-close { filter:invert(1); opacity:.85; }
+.ldap-modal .modal-body { padding:1.1rem; }
+.ldap-modal .modal-footer { border-top:1px solid #eef2f7; padding:.85rem 1.1rem; background:#fafbfc; gap:.5rem; }
+.ldap-account-card { display:grid; grid-template-columns:2.5rem minmax(0,1fr); gap:.75rem; align-items:center; background:var(--ldap-soft); border:1px solid var(--ldap-line); border-radius:.65rem; padding:.75rem .85rem; margin-bottom:1rem; }
+.ldap-account-card .ico { width:2.5rem; height:2.5rem; border-radius:.55rem; background:#fff; border:1px solid var(--ldap-line); color:var(--ldap-navy); display:inline-flex; align-items:center; justify-content:center; }
+.ldap-account-card .who { font-weight:700; color:var(--ldap-navy); word-break:break-all; }
+.ldap-account-card .sub { font-size:.78rem; color:var(--ldap-muted); margin-top:.1rem; }
+.ldap-mode-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.5rem; margin-bottom:1rem; }
+.ldap-mode { position:relative; margin:0; }
+.ldap-mode input { position:absolute; opacity:0; pointer-events:none; }
+.ldap-mode span { display:flex; flex-direction:column; align-items:flex-start; justify-content:center; gap:.15rem; min-height:4.1rem; padding:.65rem .7rem; border:1px solid var(--ldap-line); border-radius:.55rem; background:#fff; cursor:pointer; transition:border-color .15s ease, background .15s ease, box-shadow .15s ease; }
+.ldap-mode span strong { font-size:.8rem; color:var(--ldap-navy); }
+.ldap-mode span small { font-size:.72rem; color:var(--ldap-muted); line-height:1.3; }
+.ldap-mode input:checked + span { border-color:var(--ldap-accent); background:#eff6ff; box-shadow:0 0 0 .15rem rgba(29,78,216,.12); }
+.ldap-mode input:focus-visible + span { outline:2px solid #93b4e0; outline-offset:2px; }
+.ldap-mode input:disabled + span { opacity:.45; cursor:not-allowed; }
+.ldap-field label { display:block; font-size:.72rem; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:var(--ldap-muted); margin-bottom:.35rem; }
+.ldap-field .form-control { min-height:2.45rem; border-color:#cfd9e6; border-radius:.5rem; font-size:.92rem; font-family:ui-monospace,Menlo,Consolas,monospace; }
+.ldap-field .form-control:focus { border-color:#93b4e0; box-shadow:0 0 0 .2rem rgba(29,78,216,.12); }
+.ldap-field .hint { margin-top:.35rem; font-size:.76rem; color:var(--ldap-muted); }
+.ldap-note { display:none; margin-top:.85rem; padding:.65rem .75rem; border-radius:.5rem; background:#fff7ed; border:1px solid #fed7aa; color:#9a3412; font-size:.8rem; line-height:1.4; }
+.ldap-note.is-on { display:block; }
+.ldap-cred-out { display:grid; gap:.55rem; background:var(--ldap-navy); color:#fff; border-radius:.65rem; padding:1rem; }
+.ldap-cred-out .row-cred { display:grid; grid-template-columns:6.5rem minmax(0,1fr); gap:.6rem; align-items:center; }
+.ldap-cred-out .lbl { color:#93c5fd; font-size:.7rem; font-weight:700; letter-spacing:.04em; text-transform:uppercase; }
+.ldap-cred-out .val { font-family:ui-monospace,Menlo,Consolas,monospace; font-size:.92rem; word-break:break-all; }
+.ldap-cred-actions { display:flex; flex-wrap:wrap; gap:.5rem; margin-top:1rem; }
+@media (max-width:900px) {
+    .ldap-wifi-box { grid-template-columns:1fr; }
+    .ldap-wifi-spec .spec { grid-template-columns:1fr; gap:.2rem; }
+    .ldap-mode-grid { grid-template-columns:1fr; }
+    .ldap-cred-out .row-cred { grid-template-columns:1fr; gap:.15rem; }
+}
 </style>
-<div class="container-fluid px-3 px-lg-4 py-3">
+<div class="container-fluid px-3 px-lg-4 py-3 ldap-page">
     <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
         <div>
             <h4 class="mb-1 fw-bold">eduroam / LDAP identity</h4>
-            <p class="text-muted small mb-0">When someone changes a password in SIS, that password is written to LDAP. Moodle and RADIUS (eduroam Wi‑Fi) then use the directory. Stored passwords cannot be read back — use Reset to set a new one and show it once.</p>
+            <p class="text-muted small mb-0">When someone changes a password in SIS, that password is written to LDAP. Moodle and RADIUS (eduroam Wi‑Fi) then use the directory. Stored passwords cannot be read back — use <strong>Change password</strong> to set a new one manually and show it once.</p>
         </div>
         <div class="d-flex flex-wrap gap-2">
             <form method="post" action="<?php echo APP_URL; ?>/admin/ldap-sync?<?php echo $e($q(['page' => $pageNo])); ?>">
@@ -157,14 +218,20 @@ $eduroamHelpUrl = rtrim(APP_URL, '/') . '/eduroam';
     <?php endif; ?>
 
     <div class="ldap-wifi-box">
-        <h5><i class="fas fa-wifi me-1"></i>eduroam Wi‑Fi credentials</h5>
-        <ul>
-            <li><strong>Network:</strong> <code>eduroam</code></li>
-            <li><strong>Username:</strong> SIS username exactly (keep slashes; do <em>not</em> add <code>@slgti.ac.lk</code>)</li>
-            <li><strong>Password:</strong> same as the SIS login password after it is synced to LDAP</li>
-            <li><strong>Students (first login):</strong> username and first password are usually the NIC until they change it</li>
-            <li><strong>Method:</strong> EAP-TTLS + PAP — see <a href="<?php echo $e($eduroamHelpUrl); ?>" target="_blank" rel="noopener">setup guide</a></li>
-        </ul>
+        <div>
+            <h5><i class="fas fa-wifi" aria-hidden="true"></i>eduroam Wi‑Fi</h5>
+            <p>Use the same SIS password for Wi‑Fi after it is synced to LDAP. Change a password manually from the list below when a user needs a new one.</p>
+            <ul>
+                <li>Do not add <code>@slgti.ac.lk</code> to the username</li>
+                <li>Students’ first password is usually the NIC</li>
+                <li>Method: EAP-TTLS + PAP — <a href="<?php echo $e($eduroamHelpUrl); ?>" target="_blank" rel="noopener">setup guide</a></li>
+            </ul>
+        </div>
+        <div class="ldap-wifi-spec">
+            <div class="spec"><span>Network</span><code>eduroam</code></div>
+            <div class="spec"><span>Username</span><strong>SIS username (exact)</strong></div>
+            <div class="spec"><span>Password</span><strong>SIS / LDAP password</strong></div>
+        </div>
     </div>
 
     <form method="get" action="<?php echo APP_URL; ?>/admin/ldap-sync" class="row g-2 align-items-end mb-3">
@@ -204,60 +271,73 @@ $eduroamHelpUrl = rtrim(APP_URL, '/') . '/eduroam';
         </div>
     </form>
 
-    <div class="table-responsive border rounded">
-        <table class="table table-sm align-middle mb-0">
-            <thead class="table-light">
+    <div class="table-responsive border rounded" style="border-color:var(--ldap-line) !important;">
+        <table class="ldap-table">
+            <thead>
                 <tr>
-                    <th>Name</th>
+                    <th>User</th>
                     <th>eduroam username</th>
                     <th>Wi‑Fi password</th>
-                    <th>Department</th>
-                    <th>Type</th>
                     <th>LDAP status</th>
-                    <th class="text-end">Actions</th>
+                    <th class="text-end">Change password</th>
                 </tr>
             </thead>
             <tbody>
                 <?php if ($rows === []): ?>
-                    <tr><td colspan="7" class="text-center text-muted py-4">No accounts match these filters.</td></tr>
+                    <tr><td colspan="5" class="text-center text-muted py-4">No accounts match these filters.</td></tr>
                 <?php else: ?>
                     <?php foreach ($rows as $row):
                         $wifiUser = (string) ($row['wifi_username'] ?? $row['username'] ?? '');
                         $initial = trim((string) ($row['initial_password'] ?? ''));
                         $type = (string) ($row['type'] ?? '');
                         $status = (string) ($row['status'] ?? '');
+                        $dept = trim((string) ($row['department'] ?? ''));
                     ?>
                         <tr>
-                            <td><?php echo $e($row['name'] ?? ''); ?></td>
-                            <td class="ldap-cred">
-                                <code title="Copy into the eduroam username field"><?php echo $e($wifiUser); ?></code>
-                                <button type="button" class="btn btn-link btn-sm p-0 ms-1 ldap-copy" data-copy="<?php echo $e($wifiUser); ?>" title="Copy username">Copy</button>
+                            <td>
+                                <div class="ldap-user">
+                                    <span class="name"><?php echo $e($row['name'] ?? ''); ?></span>
+                                    <span class="meta"><?php echo $e(ucfirst($type)); ?><?php echo $dept !== '' ? ' · ' . $e($dept) : ''; ?></span>
+                                </div>
                             </td>
                             <td>
-                                <?php if ($status === 'match'): ?>
-                                    <span class="ldap-pass-hint">Set in directory · same as SIS login<br>(value cannot be shown — reset to issue a new one)</span>
-                                <?php elseif ($status === 'waiting'): ?>
-                                    <span class="ldap-pass-hint text-warning">No directory password yet — reset to enable Wi‑Fi</span>
-                                    <?php if ($type === 'student' && $initial !== ''): ?>
-                                        <div class="small mt-1">First password hint (NIC): <code><?php echo $e($initial); ?></code></div>
-                                    <?php endif; ?>
-                                <?php elseif ($status === 'missing'): ?>
-                                    <span class="ldap-pass-hint text-danger">Account missing from LDAP — sync missing, then reset password</span>
-                                <?php else: ?>
-                                    <span class="ldap-pass-hint">LDAP unavailable</span>
-                                <?php endif; ?>
+                                <div class="ldap-cred">
+                                    <code title="Copy into the eduroam username field"><?php echo $e($wifiUser); ?></code>
+                                    <button type="button" class="ldap-copy" data-copy="<?php echo $e($wifiUser); ?>" title="Copy username">Copy</button>
+                                </div>
                             </td>
-                            <td><?php echo $e(($row['department'] ?? '') !== '' ? $row['department'] : '—'); ?></td>
-                            <td><?php echo $e(ucfirst($type)); ?></td>
-                            <td><?php echo $e($statusLabel[$status] ?? $status); ?></td>
-                            <td class="text-end text-nowrap">
+                            <td class="ldap-pass-cell">
+                                <div class="ldap-pass-hint">
+                                    <?php if ($status === 'match'): ?>
+                                        <span class="pill ok">Directory password set</span>
+                                        <span>Same as SIS login. Cannot be shown — change manually below.</span>
+                                    <?php elseif ($status === 'waiting'): ?>
+                                        <span class="pill warn">No directory password</span>
+                                        <span>Change password manually to enable eduroam.</span>
+                                        <?php if ($type === 'student' && $initial !== ''): ?>
+                                            <span class="nic">First password hint (NIC): <code><?php echo $e($initial); ?></code></span>
+                                        <?php endif; ?>
+                                    <?php elseif ($status === 'missing'): ?>
+                                        <span class="pill danger">Missing from LDAP</span>
+                                        <span>Sync missing accounts, then change password.</span>
+                                    <?php else: ?>
+                                        <span class="pill warn">LDAP unavailable</span>
+                                    <?php endif; ?>
+                                </div>
+                            </td>
+                            <td>
+                                <span class="ldap-status <?php echo $e($status); ?>"><?php echo $e($statusLabel[$status] ?? $status); ?></span>
+                            </td>
+                            <td class="ldap-actions">
                                 <button type="button"
-                                    class="btn btn-sm btn-outline-primary ldap-reset-btn"
+                                    class="ldap-btn-change ldap-reset-btn"
                                     data-user-id="<?php echo (int) ($row['user_id'] ?? 0); ?>"
                                     data-username="<?php echo $e($wifiUser); ?>"
+                                    data-name="<?php echo $e($row['name'] ?? ''); ?>"
                                     data-type="<?php echo $e($type); ?>"
-                                    data-nic="<?php echo $e($initial); ?>">
-                                    Reset password
+                                    data-nic="<?php echo $e($initial); ?>"
+                                    title="Change eduroam Wi‑Fi password manually">
+                                    <i class="fas fa-key" aria-hidden="true"></i>Change password
                                 </button>
                             </td>
                         </tr>
@@ -280,56 +360,73 @@ $eduroamHelpUrl = rtrim(APP_URL, '/') . '/eduroam';
     </div>
 </div>
 
-<div class="modal fade" id="ldapResetModal" tabindex="-1" aria-labelledby="ldapResetModalLabel" aria-hidden="true">
-    <div class="modal-dialog">
+<div class="modal fade ldap-modal" id="ldapResetModal" tabindex="-1" aria-labelledby="ldapResetModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title" id="ldapResetModalLabel">Reset eduroam / SIS password</h5>
+                <h5 class="modal-title" id="ldapResetModalLabel"><i class="fas fa-wifi" aria-hidden="true"></i>Change eduroam password</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
-            <form id="ldapResetForm">
+            <form id="ldapResetForm" autocomplete="off">
                 <div class="modal-body">
-                    <p class="small mb-3">Sets the same new password for <strong id="ldapResetUsername"></strong> in SIS and LDAP (eduroam Wi‑Fi).</p>
-                    <div class="mb-3">
-                        <label class="form-label small fw-semibold" for="ldapResetMode">How to set password</label>
-                        <select class="form-select form-select-sm" id="ldapResetMode" name="mode">
-                            <option value="custom">Enter a custom password</option>
-                            <option value="generate">Generate a random password</option>
-                            <option value="nic" id="ldapResetNicOption">Reset to student NIC</option>
-                        </select>
+                    <div class="ldap-account-card">
+                        <div class="ico"><i class="fas fa-user" aria-hidden="true"></i></div>
+                        <div>
+                            <div class="who" id="ldapResetName">—</div>
+                            <div class="sub">Username: <strong id="ldapResetUsername"></strong> · saves to SIS + eduroam</div>
+                        </div>
                     </div>
-                    <div class="mb-3" id="ldapCustomPasswordWrap">
-                        <label class="form-label small fw-semibold" for="ldapNewPassword">New password</label>
-                        <input type="text" class="form-control form-control-sm" id="ldapNewPassword" name="new_password" minlength="6" autocomplete="new-password" placeholder="Minimum 6 characters">
-                        <div class="form-text">Shown in plain text so you can tell the user. They should change it after connecting.</div>
+
+                    <div class="ldap-mode-grid" role="radiogroup" aria-label="Password change option">
+                        <label class="ldap-mode">
+                            <input type="radio" name="ldap_mode" value="custom" checked>
+                            <span><strong>Manual</strong><small>Type a new password</small></span>
+                        </label>
+                        <label class="ldap-mode">
+                            <input type="radio" name="ldap_mode" value="generate">
+                            <span><strong>Generate</strong><small>Random 10 characters</small></span>
+                        </label>
+                        <label class="ldap-mode" id="ldapResetNicLabel">
+                            <input type="radio" name="ldap_mode" value="nic" id="ldapResetNicOption">
+                            <span><strong>NIC</strong><small>Student first password</small></span>
+                        </label>
                     </div>
-                    <div class="alert alert-warning py-2 small mb-0" id="ldapNicHint" style="display:none;"></div>
+
+                    <div class="ldap-field" id="ldapCustomPasswordWrap">
+                        <label for="ldapNewPassword">New Wi‑Fi password</label>
+                        <input type="text" class="form-control" id="ldapNewPassword" name="new_password" minlength="6" autocomplete="new-password" placeholder="Enter password (min. 6 characters)">
+                        <div class="hint">Enter the password manually. It will be shown once after saving so you can give it to the user.</div>
+                    </div>
+                    <div class="ldap-note" id="ldapNicHint" role="status"></div>
                     <input type="hidden" id="ldapResetUserId" name="user_id" value="">
+                    <input type="hidden" id="ldapResetMode" name="mode" value="custom">
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-primary btn-sm" id="ldapResetSubmit">Reset &amp; show password</button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary btn-sm" id="ldapResetSubmit"><i class="fas fa-key me-1" aria-hidden="true"></i>Save &amp; show password</button>
                 </div>
             </form>
         </div>
     </div>
 </div>
 
-<div class="modal fade" id="ldapCredModal" tabindex="-1" aria-labelledby="ldapCredModalLabel" aria-hidden="true">
-    <div class="modal-dialog">
+<div class="modal fade ldap-modal" id="ldapCredModal" tabindex="-1" aria-labelledby="ldapCredModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
-            <div class="modal-header bg-success text-white">
-                <h5 class="modal-title" id="ldapCredModalLabel">Give these eduroam details to the user</h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            <div class="modal-header" style="background:#166534;">
+                <h5 class="modal-title" id="ldapCredModalLabel"><i class="fas fa-check-circle" aria-hidden="true"></i>eduroam details ready</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
-                <p class="small text-muted">This password is shown only now. It cannot be read from LDAP later.</p>
+                <p class="small text-muted mb-3">Give these details to the user now. The password cannot be read from LDAP later.</p>
                 <div class="ldap-cred-out" id="ldapCredBox">
-                    <div class="row-cred"><span class="lbl">Network</span><span id="ldapCredNetwork">eduroam</span></div>
-                    <div class="row-cred"><span class="lbl">Username</span><span id="ldapCredUser"></span></div>
-                    <div class="row-cred"><span class="lbl">Password</span><span id="ldapCredPass"></span></div>
+                    <div class="row-cred"><span class="lbl">Network</span><span class="val" id="ldapCredNetwork">eduroam</span></div>
+                    <div class="row-cred"><span class="lbl">Username</span><span class="val" id="ldapCredUser"></span></div>
+                    <div class="row-cred"><span class="lbl">Password</span><span class="val" id="ldapCredPass"></span></div>
                 </div>
-                <button type="button" class="btn btn-outline-secondary btn-sm mt-3" id="ldapCopyCreds">Copy all</button>
+                <div class="ldap-cred-actions">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" id="ldapCopyCreds"><i class="fas fa-copy me-1" aria-hidden="true"></i>Copy all</button>
+                </div>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-success btn-sm" data-bs-dismiss="modal" onclick="location.reload()">Done</button>
@@ -346,28 +443,39 @@ $eduroamHelpUrl = rtrim(APP_URL, '/') . '/eduroam';
 
     const resetModal = new bootstrap.Modal(resetModalEl);
     const credModal = new bootstrap.Modal(credModalEl);
-    const modeSelect = document.getElementById('ldapResetMode');
+    const modeHidden = document.getElementById('ldapResetMode');
     const customWrap = document.getElementById('ldapCustomPasswordWrap');
     const nicOption = document.getElementById('ldapResetNicOption');
+    const nicLabel = document.getElementById('ldapResetNicLabel');
     const nicHint = document.getElementById('ldapNicHint');
     const passwordInput = document.getElementById('ldapNewPassword');
+    const modeRadios = resetModalEl.querySelectorAll('input[name="ldap_mode"]');
     let currentNic = '';
 
+    function selectedMode() {
+        const checked = resetModalEl.querySelector('input[name="ldap_mode"]:checked');
+        return checked ? checked.value : 'custom';
+    }
+
     function syncModeUi() {
-        const mode = modeSelect.value;
+        const mode = selectedMode();
+        modeHidden.value = mode;
         customWrap.style.display = mode === 'custom' ? '' : 'none';
         passwordInput.required = mode === 'custom';
+        nicHint.classList.remove('is-on');
+        nicHint.textContent = '';
         if (mode === 'nic' && currentNic) {
-            nicHint.style.display = '';
-            nicHint.textContent = 'Password will be reset to NIC: ' + currentNic;
+            nicHint.textContent = 'Password will be changed to NIC: ' + currentNic;
+            nicHint.classList.add('is-on');
         } else if (mode === 'generate') {
-            nicHint.style.display = '';
             nicHint.textContent = 'A random 10-character password will be created and shown once.';
-        } else {
-            nicHint.style.display = 'none';
+            nicHint.classList.add('is-on');
         }
     }
-    modeSelect.addEventListener('change', syncModeUi);
+
+    modeRadios.forEach(function (radio) {
+        radio.addEventListener('change', syncModeUi);
+    });
 
     document.querySelectorAll('.ldap-copy').forEach(function (btn) {
         btn.addEventListener('click', function () {
@@ -386,21 +494,24 @@ $eduroamHelpUrl = rtrim(APP_URL, '/') . '/eduroam';
         btn.addEventListener('click', function () {
             document.getElementById('ldapResetUserId').value = this.dataset.userId || '';
             document.getElementById('ldapResetUsername').textContent = this.dataset.username || '';
+            document.getElementById('ldapResetName').textContent = this.dataset.name || this.dataset.username || '—';
             currentNic = this.dataset.nic || '';
             const isStudent = (this.dataset.type || '') === 'student' && currentNic !== '';
             nicOption.disabled = !isStudent;
-            nicOption.hidden = !isStudent;
-            modeSelect.value = 'custom';
+            nicLabel.style.display = isStudent ? '' : 'none';
+            const customRadio = resetModalEl.querySelector('input[name="ldap_mode"][value="custom"]');
+            if (customRadio) customRadio.checked = true;
             passwordInput.value = '';
             syncModeUi();
             resetModal.show();
+            setTimeout(function () { if (customWrap.style.display !== 'none') passwordInput.focus(); }, 250);
         });
     });
 
     document.getElementById('ldapResetForm').addEventListener('submit', function (e) {
         e.preventDefault();
         const userId = document.getElementById('ldapResetUserId').value;
-        const mode = modeSelect.value;
+        const mode = selectedMode();
         const body = new URLSearchParams();
         body.set('user_id', userId);
         body.set('mode', mode);
@@ -408,6 +519,7 @@ $eduroamHelpUrl = rtrim(APP_URL, '/') . '/eduroam';
             const pw = passwordInput.value || '';
             if (pw.length < 6) {
                 alert('Password must be at least 6 characters.');
+                passwordInput.focus();
                 return;
             }
             body.set('new_password', pw);
@@ -424,7 +536,7 @@ $eduroamHelpUrl = rtrim(APP_URL, '/') . '/eduroam';
         .then(function (data) {
             submitBtn.disabled = false;
             if (!data.success) {
-                alert(data.message || 'Reset failed');
+                alert(data.message || 'Password change failed');
                 return;
             }
             resetModal.hide();
@@ -435,7 +547,7 @@ $eduroamHelpUrl = rtrim(APP_URL, '/') . '/eduroam';
         })
         .catch(function () {
             submitBtn.disabled = false;
-            alert('Could not reset the password. Check the network and try again.');
+            alert('Could not change the password. Check the network and try again.');
         });
     });
 
@@ -447,9 +559,9 @@ $eduroamHelpUrl = rtrim(APP_URL, '/') . '/eduroam';
         ].join('\n');
         if (navigator.clipboard && navigator.clipboard.writeText) {
             navigator.clipboard.writeText(text);
-            this.textContent = 'Copied';
+            this.innerHTML = '<i class="fas fa-check me-1" aria-hidden="true"></i>Copied';
             const btn = this;
-            setTimeout(function () { btn.textContent = 'Copy all'; }, 1200);
+            setTimeout(function () { btn.innerHTML = '<i class="fas fa-copy me-1" aria-hidden="true"></i>Copy all'; }, 1200);
         }
     });
 })();
