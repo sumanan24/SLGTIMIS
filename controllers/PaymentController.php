@@ -69,7 +69,7 @@ class PaymentController extends Controller {
         $payments = array_slice($payments, $offset, $perPage);
         
         // Get students for filter dropdown - filter by department if HOD
-        $studentFilters = ['status' => 'active'];
+        $studentFilters = ['status' => 'Active'];
         if ($hodDepartmentId) {
             $studentFilters['department_id'] = $hodDepartmentId;
         }

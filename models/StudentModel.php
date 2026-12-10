@@ -157,8 +157,14 @@ class StudentModel extends Model {
         // value is selected so it is valid with DISTINCT, and it is one value per student,
         // so it never creates duplicate rows. Other callers keep the student ID order.
         $orderByYear = !empty($filters['order_academic_year_desc']);
+        // enrollment_status via subquery so callers without a student_enroll join
+        // (e.g. payments student dropdown) do not reference missing alias `se`.
         $sql = "SELECT DISTINCT s.*, " . $this->registrationDateSelect($filters)
-            . ", se.`student_enroll_status` AS enrollment_status"
+            . ", (SELECT se_es.`student_enroll_status`
+                  FROM `student_enroll` se_es
+                  WHERE se_es.`student_id` = s.`student_id`
+                  ORDER BY se_es.`academic_year` DESC
+                  LIMIT 1) AS enrollment_status"
             . ($orderByYear
                 ? ", (SELECT MAX(se_sort.`academic_year`) FROM `student_enroll` se_sort
                       WHERE se_sort.`student_id` = s.`student_id`) AS sort_academic_year"
