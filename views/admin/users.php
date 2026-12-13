@@ -283,7 +283,7 @@
             </div>
             <form id="resetPasswordForm">
                 <div class="modal-body">
-                    <p>Set a new password for <strong id="resetPasswordUsername"></strong>. They can sign in with it immediately.</p>
+                    <p>Set a new password for <strong id="resetPasswordUsername"></strong>. The same password is saved for SIS login and LDAP (eduroam).</p>
                     <div class="mb-3">
                         <label for="newPassword" class="form-label">New password</label>
                         <input type="password" class="form-control" id="newPassword" name="new_password" required minlength="6" autocomplete="new-password" placeholder="Minimum 6 characters">
@@ -455,7 +455,7 @@ document.addEventListener('DOMContentLoaded', function() {
         .then(response => response.json())
         .then(data => {
             if (data.success) {
-                alert('Password changed successfully!');
+                alert(data.message || 'Password saved for SIS and LDAP (eduroam).');
                 resetPasswordModal.hide();
                 document.getElementById('resetPasswordForm').reset();
             } else {

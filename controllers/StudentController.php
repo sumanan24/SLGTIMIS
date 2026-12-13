@@ -3136,8 +3136,13 @@ class StudentController extends Controller {
             $db = Database::getInstance();
             $hashedPassword = hash('sha256', $newPassword);
             
-            // Find user by student_id
-            $stmt = $db->prepare("SELECT user_id FROM `user` WHERE user_name = ? AND user_table = 'student'");
+            // Username may be the registration number or the NIC.
+            $stmt = $db->prepare("SELECT u.user_id
+                FROM `user` u
+                INNER JOIN `student` s ON u.user_table = 'student'
+                    AND (u.user_name = s.student_id OR u.user_name = s.student_nic)
+                WHERE s.student_id = ?
+                LIMIT 1");
             $stmt->bind_param("s", $id);
             $stmt->execute();
             $result = $stmt->get_result();
@@ -3148,9 +3153,10 @@ class StudentController extends Controller {
                 $updateStmt->bind_param("si", $hashedPassword, $user['user_id']);
                 $updateStmt->execute();
                 require_once BASE_PATH . '/helpers/SisLdap.php';
-                SisLdap::syncPasswordForUserId((int) $user['user_id'], $newPassword);
-                
-                $_SESSION['message'] = 'Password reset successfully.';
+                $ldap = SisLdap::syncPasswordForUserId((int) $user['user_id'], $newPassword);
+                $_SESSION['message'] = $ldap['ok']
+                    ? 'Password saved for SIS and LDAP (eduroam).'
+                    : 'Password saved for SIS. LDAP was not updated: ' . $ldap['message'];
                 $this->redirect('students/view?id=' . urlencode($id));
             } else {
                 $_SESSION['error'] = 'User account not found for this student.';

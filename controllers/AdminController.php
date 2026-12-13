@@ -223,19 +223,24 @@ class AdminController extends Controller {
             
             if ($result) {
                 require_once BASE_PATH . '/helpers/SisLdap.php';
-                SisLdap::syncPasswordForUserId($userId, $newPassword);
-                // Log the action
+                $ldap = SisLdap::syncPasswordForUserId($userId, $newPassword);
                 $activityLogger->log(
                     'password_reset',
-                    'Password reset by admin (eduroam / SIS)',
-                    'success',
+                    $ldap['ok']
+                        ? 'Password reset by admin and written to LDAP'
+                        : 'Password reset by admin. LDAP was not updated: ' . $ldap['message'],
+                    $ldap['ok'] ? 'success' : 'warning',
                     $userId,
                     $username
                 );
-                
+
+                $message = $ldap['ok']
+                    ? 'Password saved for SIS and LDAP (eduroam). Username: ' . $username
+                    : 'Password saved for SIS. LDAP was not updated: ' . $ldap['message'];
                 $this->json([
                     'success' => true,
-                    'message' => 'Password reset for SIS login and eduroam Wi‑Fi',
+                    'message' => $message,
+                    'ldap_ok' => $ldap['ok'],
                     'wifi_username' => $username,
                     'wifi_password' => $newPassword,
                     'network' => 'eduroam',

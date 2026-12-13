@@ -418,7 +418,7 @@ $eduroamHelpUrl = rtrim(APP_URL, '/') . '/eduroam';
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
-                <p class="small text-muted mb-3">Give these details to the user now. The password cannot be read from LDAP later.</p>
+                <p class="small text-muted mb-3" id="ldapCredNote">Give these details to the user now. The password cannot be read from LDAP later.</p>
                 <div class="ldap-cred-out" id="ldapCredBox">
                     <div class="row-cred"><span class="lbl">Network</span><span class="val" id="ldapCredNetwork">eduroam</span></div>
                     <div class="row-cred"><span class="lbl">Username</span><span class="val" id="ldapCredUser"></span></div>
@@ -540,6 +540,12 @@ $eduroamHelpUrl = rtrim(APP_URL, '/') . '/eduroam';
                 return;
             }
             resetModal.hide();
+            const note = document.getElementById('ldapCredNote');
+            if (note) {
+                note.textContent = data.ldap_ok === false
+                    ? (data.message || 'Password saved for SIS. LDAP was not updated.')
+                    : 'Saved for SIS and LDAP. Give these details to the user now. The password cannot be read from LDAP later.';
+            }
             document.getElementById('ldapCredNetwork').textContent = data.network || 'eduroam';
             document.getElementById('ldapCredUser').textContent = data.wifi_username || '';
             document.getElementById('ldapCredPass').textContent = data.wifi_password || '';

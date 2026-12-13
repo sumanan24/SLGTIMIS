@@ -28,13 +28,16 @@ class SisLdap
     ];
 
     /**
-     * SIS password change. LDAP failure is logged and does not undo the SIS change.
+     * SIS password change. The same plain password is written to LDAP.
+     * A LDAP failure is logged and does not undo the SIS change.
+     *
+     * @return array{ok:bool,message:string}
      */
-    public static function syncPassword(string $username, string $plain): void
+    public static function syncPassword(string $username, string $plain): array
     {
         $username = trim($username);
         if ($username === '' || $plain === '') {
-            return;
+            return ['ok' => false, 'message' => 'Password was empty, so LDAP was not updated.'];
         }
         try {
             $profile = self::profileByUsername($username);
@@ -50,29 +53,36 @@ class SisLdap
             self::client()->upsert($profile, $plain, true);
             SisLdapSync::recordSuccess($username, 'password');
             self::linkMoodleAccount($username);
+            return ['ok' => true, 'message' => 'LDAP password updated for ' . $username];
         } catch (Throwable $e) {
             self::fail($username, 'password', $e, $plain);
+            return ['ok' => false, 'message' => $e->getMessage()];
         }
     }
 
-    public static function syncPasswordForUserId(int $userId, string $plain): void
+    /**
+     * @return array{ok:bool,message:string}
+     */
+    public static function syncPasswordForUserId(int $userId, string $plain): array
     {
         $plain = (string) $plain;
         if ($userId <= 0 || $plain === '') {
-            return;
+            return ['ok' => false, 'message' => 'Password was empty, so LDAP was not updated.'];
         }
         $profile = null;
         try {
             $profile = self::profileByUserId($userId);
             if ($profile === null) {
-                return;
+                return ['ok' => false, 'message' => 'No account was found to update in LDAP.'];
             }
             self::client()->upsert($profile, $plain, true);
             SisLdapSync::recordSuccess((string) $profile['username'], 'password');
             self::linkMoodleAccount((string) $profile['username']);
+            return ['ok' => true, 'message' => 'LDAP password updated for ' . $profile['username']];
         } catch (Throwable $e) {
             $name = $profile['username'] ?? (string) $userId;
             self::fail($name, 'password', $e, $plain);
+            return ['ok' => false, 'message' => $e->getMessage()];
         }
     }
 
