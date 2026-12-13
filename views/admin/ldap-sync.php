@@ -60,9 +60,13 @@ $eduroamHelpUrl = rtrim(APP_URL, '/') . '/eduroam';
 .ldap-status.match { background:#dcfce7; color:var(--ldap-ok); }
 .ldap-status.waiting { background:#fef3c7; color:var(--ldap-warn); }
 .ldap-status.missing { background:#fee2e2; color:var(--ldap-danger); }
-.ldap-actions { text-align:right; white-space:nowrap; }
+.ldap-actions { text-align:right; white-space:nowrap; display:flex; justify-content:flex-end; gap:.4rem; }
 .ldap-btn-change { display:inline-flex; align-items:center; justify-content:center; gap:.4rem; min-height:2rem; padding:.35rem .75rem; border:0; border-radius:.45rem; background:var(--ldap-navy); color:#fff; font-size:.78rem; font-weight:650; }
 .ldap-btn-change:hover { background:#163a66; color:#fff; }
+.ldap-btn-view { display:inline-flex; align-items:center; justify-content:center; gap:.35rem; min-height:2rem; padding:.35rem .7rem; border:1px solid var(--ldap-line); border-radius:.45rem; background:#fff; color:var(--ldap-navy); font-size:.78rem; font-weight:650; }
+.ldap-btn-view:hover { background:var(--ldap-soft); color:var(--ldap-navy); }
+.ldap-sync-pass { display:flex; align-items:center; gap:.55rem; border:1px solid var(--ldap-line); border-radius:.45rem; background:#fff; padding:.2rem .45rem .2rem .65rem; }
+.ldap-sync-pass label { display:flex; align-items:center; gap:.35rem; margin:0; font-size:.75rem; color:var(--ldap-ink); white-space:nowrap; }
 .ldap-modal .modal-content { border:1px solid var(--ldap-line); border-radius:.8rem; overflow:hidden; }
 .ldap-modal .modal-header { background:var(--ldap-navy); color:#fff; border-bottom:0; padding:.9rem 1.1rem; align-items:center; }
 .ldap-modal .modal-title { font-size:1rem; font-weight:700; display:flex; align-items:center; gap:.45rem; margin:0; }
@@ -104,7 +108,7 @@ $eduroamHelpUrl = rtrim(APP_URL, '/') . '/eduroam';
     <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
         <div>
             <h4 class="mb-1 fw-bold">eduroam / LDAP identity</h4>
-            <p class="text-muted small mb-0">When someone changes a password in SIS, that password is written to LDAP. Moodle and RADIUS (eduroam Wi‑Fi) then use the directory. Stored passwords cannot be read back — use <strong>Change password</strong> to set a new one manually and show it once.</p>
+            <p class="text-muted small mb-0">When someone changes a password in SIS, that password is written to LDAP and replaces the directory password. <strong>Sync passwords</strong> writes each student’s NIC into LDAP. Tick <strong>Override existing LDAP passwords</strong> to replace a password that is already stored. <strong>View password</strong> shows it when LDAP stores clear text or when it still matches the NIC. A changed password stored as a hash cannot be read back.</p>
         </div>
         <div class="d-flex flex-wrap gap-2">
             <form method="post" action="<?php echo APP_URL; ?>/admin/ldap-sync?<?php echo $e($q(['page' => $pageNo])); ?>">
@@ -126,6 +130,14 @@ $eduroamHelpUrl = rtrim(APP_URL, '/') . '/eduroam';
             <form method="post" action="<?php echo APP_URL; ?>/admin/ldap-sync?<?php echo $e($q(['page' => $pageNo])); ?>">
                 <input type="hidden" name="action" value="attributes">
                 <button type="submit" class="btn btn-outline-secondary btn-sm">Sync names</button>
+            </form>
+            <form method="post" class="ldap-sync-pass" action="<?php echo APP_URL; ?>/admin/ldap-sync?<?php echo $e($q(['page' => $pageNo])); ?>" onsubmit="return confirmLdapPasswordSync(this);">
+                <input type="hidden" name="action" value="passwords">
+                <label for="ldapOverridePasswords">
+                    <input type="checkbox" id="ldapOverridePasswords" name="override" value="1">
+                    Override existing LDAP passwords
+                </label>
+                <button type="submit" class="btn btn-outline-danger btn-sm">Sync passwords</button>
             </form>
         </div>
     </div>
@@ -192,7 +204,7 @@ $eduroamHelpUrl = rtrim(APP_URL, '/') . '/eduroam';
         <div class="col-6 col-md-3"><div class="border rounded p-2"><div class="small text-muted">Directory password set</div><strong><?php echo $withPassword; ?></strong></div></div>
         <div class="col-6 col-md-3"><div class="border rounded p-2"><div class="small text-muted">No directory password</div><strong><?php echo $noPassword; ?></strong></div></div>
     </div>
-    <p class="small text-muted mb-3"><?php echo $withPassword; ?> + <?php echo $noPassword; ?> = <?php echo $activeSis; ?> active SIS accounts. <?php echo $missingLdap; ?> are missing from LDAP. SIS records were not changed. A password already stored only as a SIS hash cannot be copied into LDAP.</p>
+    <p class="small text-muted mb-3"><?php echo $withPassword; ?> + <?php echo $noPassword; ?> = <?php echo $activeSis; ?> active SIS accounts. <?php echo $missingLdap; ?> are missing from LDAP. Sync passwords uses the student NIC, not the SIS password hash. SIS login passwords are not changed by that sync.</p>
     <?php $queue = is_array($queue ?? null) ? $queue : ['pending' => 0, 'failed' => 0, 'done' => 0, 'recent' => []]; ?>
     <div class="row g-2 mb-3">
         <div class="col-4"><div class="border rounded p-2"><div class="small text-muted">Retry queue</div><strong><?php echo (int) ($queue['pending'] ?? 0); ?></strong></div></div>
@@ -279,7 +291,7 @@ $eduroamHelpUrl = rtrim(APP_URL, '/') . '/eduroam';
                     <th>eduroam username</th>
                     <th>Wi‑Fi password</th>
                     <th>LDAP status</th>
-                    <th class="text-end">Change password</th>
+                    <th class="text-end">Password</th>
                 </tr>
             </thead>
             <tbody>
@@ -329,6 +341,13 @@ $eduroamHelpUrl = rtrim(APP_URL, '/') . '/eduroam';
                                 <span class="ldap-status <?php echo $e($status); ?>"><?php echo $e($statusLabel[$status] ?? $status); ?></span>
                             </td>
                             <td class="ldap-actions">
+                                <button type="button"
+                                    class="ldap-btn-view ldap-view-btn"
+                                    data-user-id="<?php echo (int) ($row['user_id'] ?? 0); ?>"
+                                    data-username="<?php echo $e($wifiUser); ?>"
+                                    title="View the LDAP password">
+                                    <i class="fas fa-eye" aria-hidden="true"></i>View password
+                                </button>
                                 <button type="button"
                                     class="ldap-btn-change ldap-reset-btn"
                                     data-user-id="<?php echo (int) ($row['user_id'] ?? 0); ?>"
@@ -435,7 +454,37 @@ $eduroamHelpUrl = rtrim(APP_URL, '/') . '/eduroam';
     </div>
 </div>
 
+<div class="modal fade ldap-modal" id="ldapViewModal" tabindex="-1" aria-labelledby="ldapViewModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="ldapViewModalLabel"><i class="fas fa-eye" aria-hidden="true"></i>LDAP password</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small text-muted mb-3" id="ldapViewNote">Reading the directory…</p>
+                <div class="ldap-cred-out" id="ldapViewBox">
+                    <div class="row-cred"><span class="lbl">Network</span><span class="val">eduroam</span></div>
+                    <div class="row-cred"><span class="lbl">Username</span><span class="val" id="ldapViewUser"></span></div>
+                    <div class="row-cred"><span class="lbl">Password</span><span class="val" id="ldapViewPass"></span></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <script>
+function confirmLdapPasswordSync(form) {
+    var box = form.querySelector('input[name="override"]');
+    var override = box && box.checked;
+    var text = override
+        ? 'Replace every student LDAP password with that student\'s NIC? Passwords already stored in LDAP will be overwritten. Staff accounts are skipped. SIS login passwords stay as they are.'
+        : 'Write each student\'s NIC into LDAP only where no directory password is stored? Existing LDAP passwords stay as they are. Staff accounts are skipped.';
+    return confirm(text);
+}
 (function () {
     const resetModalEl = document.getElementById('ldapResetModal');
     const credModalEl = document.getElementById('ldapCredModal');
@@ -554,6 +603,48 @@ $eduroamHelpUrl = rtrim(APP_URL, '/') . '/eduroam';
         .catch(function () {
             submitBtn.disabled = false;
             alert('Could not change the password. Check the network and try again.');
+        });
+    });
+
+    const viewModalEl = document.getElementById('ldapViewModal');
+    const viewModal = viewModalEl ? new bootstrap.Modal(viewModalEl) : null;
+    document.querySelectorAll('.ldap-view-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            if (!viewModal) return;
+            const username = this.dataset.username || '';
+            const note = document.getElementById('ldapViewNote');
+            const pass = document.getElementById('ldapViewPass');
+            document.getElementById('ldapViewUser').textContent = username;
+            pass.textContent = '…';
+            note.textContent = 'Reading the directory…';
+            viewModal.show();
+            const body = new URLSearchParams();
+            body.set('user_id', this.dataset.userId || '');
+            fetch('<?php echo APP_URL; ?>/admin/ldap-password-view', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: body.toString()
+            })
+            .then(function (r) { return r.json(); })
+            .then(function (data) {
+                if (!data.success) {
+                    pass.textContent = '—';
+                    note.textContent = data.message || 'LDAP password could not be read.';
+                    return;
+                }
+                document.getElementById('ldapViewUser').textContent = data.username || username;
+                if (data.password) {
+                    pass.textContent = data.password;
+                    note.textContent = data.message || 'Password read from LDAP.';
+                } else {
+                    pass.textContent = 'Cannot be shown';
+                    note.textContent = data.message || 'The LDAP password is a hash and cannot be read.';
+                }
+            })
+            .catch(function () {
+                pass.textContent = '—';
+                note.textContent = 'Could not read the LDAP password. Check the network and try again.';
+            });
         });
     });
 

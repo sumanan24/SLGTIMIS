@@ -29,6 +29,7 @@ return [
     'admin/sms-gateway' => 'AdminController@smsGateway',
     'admin/sms-messages' => 'AdminController@smsMessages',
     'admin/ldap-sync' => 'AdminController@ldapSync',
+    'admin/ldap-password-view' => 'AdminController@ldapPasswordView',
     'account/change-password' => 'AccountController@changePassword',
     'profile' => 'ProfileController@index',
     'profile/update' => 'ProfileController@update',

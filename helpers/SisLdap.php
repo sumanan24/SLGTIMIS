@@ -222,6 +222,130 @@ class SisLdap
     }
 
     /**
+     * Write each student's NIC into LDAP.
+     * With $override, a password already stored in LDAP is replaced.
+     * Without it, only accounts that have no directory password are updated.
+     * SIS login hashes are not changed. Staff accounts are skipped.
+     *
+     * @return array{set:int,kept:int,skipped:int,errors:int,message:string}
+     */
+    public static function syncStudentPasswords(bool $override): array
+    {
+        $set = 0;
+        $kept = 0;
+        $skipped = 0;
+        $errors = 0;
+        if (function_exists('set_time_limit')) {
+            @set_time_limit(180);
+        }
+        try {
+            $client = self::client();
+            $known = $client->uidIndex();
+            foreach (self::activeAccounts() as $profile) {
+                $plain = trim((string) ($profile['initial_password'] ?? ''));
+                if (($profile['type'] ?? '') !== 'student' || $plain === '') {
+                    $skipped++;
+                    continue;
+                }
+                $key = self::uidKey($profile['username']);
+                $hasPassword = isset($known[$key]) && !empty($known[$key]['has_password']);
+                if ($hasPassword && !$override) {
+                    $kept++;
+                    continue;
+                }
+                try {
+                    $client->upsert($profile, $plain, true);
+                    $known[$key] = ['has_password' => true];
+                    $set++;
+                } catch (Throwable $e) {
+                    $errors++;
+                    error_log('SisLdap password sync failed for ' . $profile['username'] . ': ' . $e->getMessage());
+                    if (!SisLdapSync::isApplying()) {
+                        SisLdapSync::recordFailure($profile['username'], 'password', $e->getMessage(), $plain);
+                    }
+                }
+            }
+            $message = $set . ' LDAP password(s) set to the student NIC. '
+                . $kept . ' existing LDAP password(s) left unchanged. '
+                . $skipped . ' staff or accounts without a NIC skipped. '
+                . 'SIS login passwords were not changed.';
+            if ($errors > 0) {
+                $message .= ' ' . $errors . ' failed.';
+            }
+            return [
+                'set' => $set,
+                'kept' => $kept,
+                'skipped' => $skipped,
+                'errors' => $errors,
+                'message' => $message,
+            ];
+        } catch (Throwable $e) {
+            error_log('SisLdap syncStudentPasswords: ' . $e->getMessage());
+            return [
+                'set' => 0,
+                'kept' => 0,
+                'skipped' => 0,
+                'errors' => 1,
+                'message' => 'LDAP is not available. ' . $e->getMessage(),
+            ];
+        }
+    }
+
+    /**
+     * Show the LDAP password when it is stored in clear text, or when it still matches the student NIC.
+     * A one-way hash that does not match the NIC cannot be turned back into the password.
+     *
+     * @return array{ok:bool,username:string,password:string,message:string}
+     */
+    public static function inspectPassword(int $userId): array
+    {
+        if ($userId <= 0) {
+            return ['ok' => false, 'username' => '', 'password' => '', 'message' => 'Account not found.'];
+        }
+        $profile = self::profileByUserId($userId);
+        if ($profile === null) {
+            return ['ok' => false, 'username' => '', 'password' => '', 'message' => 'Account not found.'];
+        }
+        $username = (string) $profile['username'];
+        try {
+            $client = self::client();
+            $stored = $client->describePassword($username);
+        } catch (Throwable $e) {
+            return ['ok' => false, 'username' => $username, 'password' => '', 'message' => $e->getMessage()];
+        }
+        if (!empty($stored['readable']) && ($stored['password'] ?? '') !== '') {
+            return [
+                'ok' => true,
+                'username' => $username,
+                'password' => (string) $stored['password'],
+                'message' => (string) $stored['message'],
+            ];
+        }
+        $known = trim((string) ($profile['initial_password'] ?? ''));
+        if ($known !== '' && empty($stored['missing'])) {
+            try {
+                $accepted = $client->passwordAccepted($username, $known);
+            } catch (Throwable $e) {
+                $accepted = null;
+            }
+            if ($accepted === true) {
+                return [
+                    'ok' => true,
+                    'username' => $username,
+                    'password' => $known,
+                    'message' => 'LDAP password matches the student NIC.',
+                ];
+            }
+        }
+        return [
+            'ok' => true,
+            'username' => $username,
+            'password' => '',
+            'message' => (string) ($stored['message'] ?? 'The LDAP password cannot be read.'),
+        ];
+    }
+
+    /**
      * Admin monitor page data. 40 rows per page.
      *
      * @param array{q?:string,type?:string,department?:string,status?:string} $filters
@@ -802,7 +926,7 @@ class SisLdapClient
         }
 
         if ($replacePassword && $password !== null) {
-            if (!@ldap_mod_replace($this->link, $dn, ['userPassword' => $password])) {
+            if (!$this->replaceAttribute($dn, 'userPassword', $password)) {
                 throw new RuntimeException('LDAP password update failed: ' . ldap_error($this->link));
             }
         }
@@ -981,6 +1105,74 @@ class SisLdapClient
         } while ($cookie !== '');
 
         return $index;
+    }
+
+    /**
+     * Read userPassword. Clear text is returned. A hash is described and not reversed.
+     *
+     * @return array{readable:bool,password:string,message:string,missing:bool}
+     */
+    public function describePassword(string $username): array
+    {
+        $username = trim($username);
+        if ($username === '') {
+            return ['readable' => false, 'password' => '', 'message' => 'Username is empty.', 'missing' => true];
+        }
+        $filter = '(uid=' . self::escapeFilter($username) . ')';
+        $search = @ldap_search($this->link, LDAP_PEOPLE_DN, $filter, ['userPassword'], 0, 1);
+        if ($search === false) {
+            throw new RuntimeException('LDAP search failed: ' . ldap_error($this->link));
+        }
+        $entries = ldap_get_entries($this->link, $search);
+        if ((int) ($entries['count'] ?? 0) < 1) {
+            return [
+                'readable' => false,
+                'password' => '',
+                'message' => 'This username is not in LDAP.',
+                'missing' => true,
+            ];
+        }
+        $raw = (string) ($entries[0]['userpassword'][0] ?? '');
+        if ($raw === '') {
+            return [
+                'readable' => false,
+                'password' => '',
+                'message' => 'No password is stored in LDAP for this username.',
+                'missing' => false,
+            ];
+        }
+        if (preg_match('/^\{([A-Za-z0-9]+)\}(.*)$/s', $raw, $match) === 1) {
+            $scheme = strtoupper($match[1]);
+            $rest = (string) $match[2];
+            if (in_array($scheme, ['CLEARTEXT', 'CLEAR', 'PLAIN'], true)) {
+                return [
+                    'readable' => true,
+                    'password' => $rest,
+                    'message' => 'LDAP stores this password in clear text.',
+                    'missing' => false,
+                ];
+            }
+            return [
+                'readable' => false,
+                'password' => '',
+                'message' => 'LDAP stores a {' . $scheme . '} hash. The original password cannot be read from the directory.',
+                'missing' => false,
+            ];
+        }
+        if (!preg_match('//u', $raw)) {
+            return [
+                'readable' => false,
+                'password' => '',
+                'message' => 'LDAP stores a binary password hash. The original password cannot be read from the directory.',
+                'missing' => false,
+            ];
+        }
+        return [
+            'readable' => true,
+            'password' => $raw,
+            'message' => 'LDAP stores this password without a hash.',
+            'missing' => false,
+        ];
     }
 
     private function entryExists(string $username): bool

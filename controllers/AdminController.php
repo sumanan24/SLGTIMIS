@@ -829,6 +829,14 @@ class AdminController extends Controller {
                 } else {
                     $_SESSION['message'] = (string) $result['message'];
                 }
+            } elseif ($action === 'passwords') {
+                $override = (string) $this->post('override', '') === '1';
+                $result = SisLdap::syncStudentPasswords($override);
+                if (($result['errors'] ?? 0) > 0 && ($result['set'] ?? 0) === 0) {
+                    $_SESSION['error'] = (string) $result['message'];
+                } else {
+                    $_SESSION['message'] = (string) $result['message'];
+                }
             } else {
                 $result = SisLdap::addMissingAccounts();
                 if (($result['errors'] ?? 0) > 0 && ($result['added'] ?? 0) === 0 && ($result['present'] ?? 0) === 0) {
@@ -875,6 +883,44 @@ class AdminController extends Controller {
             'connectionTests' => SisLdap::connectionTests(),
             'message' => $message,
             'error' => $error,
+        ]);
+    }
+
+    /**
+     * Read one LDAP password for the admin list.
+     * A hashed password is shown only when it still matches the student NIC.
+     */
+    public function ldapPasswordView() {
+        if (!$this->checkAdmin()) {
+            return;
+        }
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            $this->json(['success' => false, 'message' => 'Invalid request method'], 405);
+            return;
+        }
+        $userId = (int) $this->post('user_id');
+        if ($userId <= 0) {
+            $this->json(['success' => false, 'message' => 'User ID is required'], 400);
+            return;
+        }
+        require_once BASE_PATH . '/helpers/SisLdap.php';
+        $result = SisLdap::inspectPassword($userId);
+        if (empty($result['ok'])) {
+            $this->json(['success' => false, 'message' => (string) ($result['message'] ?? 'LDAP password could not be read')], 400);
+            return;
+        }
+        require_once BASE_PATH . '/core/ActivityLogger.php';
+        (new ActivityLogger())->log(
+            'ldap_password_view',
+            'Viewed LDAP password status for ' . (string) ($result['username'] ?? ''),
+            'success'
+        );
+        $this->json([
+            'success' => true,
+            'username' => (string) ($result['username'] ?? ''),
+            'password' => (string) ($result['password'] ?? ''),
+            'message' => (string) ($result['message'] ?? ''),
+            'network' => 'eduroam',
         ]);
     }
 }
