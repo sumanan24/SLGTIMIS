@@ -193,9 +193,10 @@ class SisLdap
                     continue;
                 }
                 try {
-                    $client->upsert($profile, null, false);
+                    $plain = trim((string) ($profile['initial_password'] ?? ''));
+                    $client->upsert($profile, $plain !== '' ? $plain : null, false);
                     $added++;
-                    $known[$key] = ['has_password' => false];
+                    $known[$key] = ['has_password' => $plain !== ''];
                 } catch (Throwable $e) {
                     $errors++;
                     error_log('SisLdap missing-account add failed for ' . $profile['username'] . ': ' . $e->getMessage());
@@ -208,7 +209,7 @@ class SisLdap
                 'added' => $added,
                 'present' => $present,
                 'errors' => $errors,
-                'message' => $added . ' account(s) added. Existing LDAP passwords were not changed.',
+                'message' => $added . ' LDAP user(s) created. Student Wi-Fi passwords were set to the NIC. Existing LDAP accounts were not changed.',
             ];
         } catch (Throwable $e) {
             error_log('SisLdap addMissingAccounts: ' . $e->getMessage());
@@ -289,6 +290,40 @@ class SisLdap
                 'message' => 'LDAP is not available. ' . $e->getMessage(),
             ];
         }
+    }
+
+    /**
+     * Create the LDAP account when it is missing and set the Wi-Fi password to the student NIC.
+     *
+     * @return array{ok:bool,username:string,password:string,message:string}
+     */
+    public static function createDirectoryUser(int $userId): array
+    {
+        if ($userId <= 0) {
+            return ['ok' => false, 'username' => '', 'password' => '', 'message' => 'Account not found.'];
+        }
+        $profile = self::profileByUserId($userId);
+        if ($profile === null) {
+            return ['ok' => false, 'username' => '', 'password' => '', 'message' => 'Account not found.'];
+        }
+        $username = (string) $profile['username'];
+        $plain = trim((string) ($profile['initial_password'] ?? ''));
+        if ($plain === '') {
+            return ['ok' => false, 'username' => $username, 'password' => '', 'message' => 'This account has no NIC to use as the Wi-Fi password.'];
+        }
+        try {
+            self::client()->upsert($profile, $plain, true);
+            SisLdapSync::recordSuccess($username, 'provision', 'LDAP user created and Wi-Fi password set');
+        } catch (Throwable $e) {
+            self::fail($username, 'provision', $e, $plain);
+            return ['ok' => false, 'username' => $username, 'password' => '', 'message' => $e->getMessage()];
+        }
+        return [
+            'ok' => true,
+            'username' => $username,
+            'password' => $plain,
+            'message' => 'LDAP user created. Wi-Fi password set to the NIC.',
+        ];
     }
 
     /**

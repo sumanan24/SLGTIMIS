@@ -923,5 +923,56 @@ class AdminController extends Controller {
             'network' => 'eduroam',
         ]);
     }
+
+    /**
+     * Create a missing LDAP account and set the Wi-Fi password to the student NIC.
+     * SIS login is set to the same password.
+     */
+    public function ldapCreateUser() {
+        if (!$this->checkAdmin()) {
+            return;
+        }
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            $this->json(['success' => false, 'message' => 'Invalid request method'], 405);
+            return;
+        }
+        $userId = (int) $this->post('user_id');
+        if ($userId <= 0) {
+            $this->json(['success' => false, 'message' => 'User ID is required'], 400);
+            return;
+        }
+        require_once BASE_PATH . '/helpers/SisLdap.php';
+        require_once BASE_PATH . '/models/UserModel.php';
+        $result = SisLdap::createDirectoryUser($userId);
+        if (empty($result['ok'])) {
+            $this->json(['success' => false, 'message' => (string) ($result['message'] ?? 'LDAP user was not created')], 400);
+            return;
+        }
+        $plain = (string) ($result['password'] ?? '');
+        $hash = $plain !== '' ? password_hash($plain, PASSWORD_DEFAULT) : false;
+        if ($hash === false || !(new UserModel())->resetPassword($userId, $hash, $_SESSION['user_id'] ?? null)) {
+            $this->json([
+                'success' => false,
+                'message' => 'LDAP user was created, but the SIS password could not be saved.',
+            ], 500);
+            return;
+        }
+        require_once BASE_PATH . '/core/ActivityLogger.php';
+        (new ActivityLogger())->log(
+            'ldap_user_created',
+            'Created LDAP user and set Wi-Fi password for ' . (string) ($result['username'] ?? ''),
+            'success',
+            $userId,
+            (string) ($result['username'] ?? '')
+        );
+        $this->json([
+            'success' => true,
+            'message' => 'LDAP user created. Wi-Fi and SIS password set to the NIC.',
+            'ldap_ok' => true,
+            'wifi_username' => (string) ($result['username'] ?? ''),
+            'wifi_password' => $plain,
+            'network' => 'eduroam',
+        ]);
+    }
 }
 

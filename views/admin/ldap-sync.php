@@ -331,7 +331,7 @@ $eduroamHelpUrl = rtrim(APP_URL, '/') . '/eduroam';
                                         <?php endif; ?>
                                     <?php elseif ($status === 'missing'): ?>
                                         <span class="pill danger">Missing from LDAP</span>
-                                        <span>Sync missing accounts, then change password.</span>
+                                        <span>Create the LDAP user. The Wi-Fi password is set to the NIC.</span>
                                     <?php else: ?>
                                         <span class="pill warn">LDAP unavailable</span>
                                     <?php endif; ?>
@@ -341,6 +341,16 @@ $eduroamHelpUrl = rtrim(APP_URL, '/') . '/eduroam';
                                 <span class="ldap-status <?php echo $e($status); ?>"><?php echo $e($statusLabel[$status] ?? $status); ?></span>
                             </td>
                             <td class="ldap-actions">
+                                <?php if ($status === 'missing' && $type === 'student' && $initial !== ''): ?>
+                                    <button type="button"
+                                        class="ldap-btn-change ldap-create-btn"
+                                        data-user-id="<?php echo (int) ($row['user_id'] ?? 0); ?>"
+                                        data-username="<?php echo $e($wifiUser); ?>"
+                                        data-nic="<?php echo $e($initial); ?>"
+                                        title="Create the LDAP user and set the Wi-Fi password to the NIC">
+                                        <i class="fas fa-user-plus" aria-hidden="true"></i>Create LDAP user
+                                    </button>
+                                <?php endif; ?>
                                 <button type="button"
                                     class="ldap-btn-view ldap-view-btn"
                                     data-user-id="<?php echo (int) ($row['user_id'] ?? 0); ?>"
@@ -613,6 +623,51 @@ function startLdapPasswordActions() {
         .catch(function (err) {
             submitBtn.disabled = false;
             alert(err && err.message ? err.message : 'Could not change the password. Check the network and try again.');
+        });
+    });
+
+    document.querySelectorAll('.ldap-create-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            const username = this.dataset.username || '';
+            const nic = this.dataset.nic || '';
+            if (!confirm('Create LDAP user ' + username + ' and set the Wi-Fi password to the NIC' + (nic ? ' (' + nic + ')' : '') + '? SIS login will use the same password.')) {
+                return;
+            }
+            const body = new URLSearchParams();
+            body.set('user_id', this.dataset.userId || '');
+            btn.disabled = true;
+            fetch('<?php echo APP_URL; ?>/admin/ldap-create-user', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: body.toString()
+            })
+            .then(function (r) { return r.text(); })
+            .then(function (text) {
+                try {
+                    return JSON.parse(text);
+                } catch (err) {
+                    throw new Error('Create LDAP user did not return a result. Reload the page and try again.');
+                }
+            })
+            .then(function (data) {
+                btn.disabled = false;
+                if (!data.success) {
+                    alert(data.message || 'LDAP user was not created');
+                    return;
+                }
+                const note = document.getElementById('ldapCredNote');
+                if (note) {
+                    note.textContent = data.message || 'LDAP user created. Wi-Fi and SIS password set to the NIC.';
+                }
+                document.getElementById('ldapCredNetwork').textContent = data.network || 'eduroam';
+                document.getElementById('ldapCredUser').textContent = data.wifi_username || username;
+                document.getElementById('ldapCredPass').textContent = data.wifi_password || nic;
+                credModal.show();
+            })
+            .catch(function (err) {
+                btn.disabled = false;
+                alert(err && err.message ? err.message : 'Could not create the LDAP user.');
+            });
         });
     });
 

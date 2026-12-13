@@ -30,6 +30,7 @@ return [
     'admin/sms-messages' => 'AdminController@smsMessages',
     'admin/ldap-sync' => 'AdminController@ldapSync',
     'admin/ldap-password-view' => 'AdminController@ldapPasswordView',
+    'admin/ldap-create-user' => 'AdminController@ldapCreateUser',
     'account/change-password' => 'AccountController@changePassword',
     'profile' => 'ProfileController@index',
     'profile/update' => 'ProfileController@update',
