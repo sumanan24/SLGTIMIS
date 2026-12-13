@@ -1122,9 +1122,69 @@ class UserModel extends Model {
     public function getAllUsersWithLockStatus($filters = []) {
         $this->addLockFieldsIfNotExists();
         
-        $sql = "SELECT `user_id`, `user_name`, `user_email`, `user_active`, `account_locked`, 
-                       `lock_reason`, `locked_at`, `locked_by`, `user_last_login_timestamp`
-                FROM `{$this->table}` 
+        $studentLink = "(
+                    TRIM(s.`student_id`) = TRIM(u.`user_name`)
+                    OR (
+                        TRIM(s.`student_nic`) <> ''
+                        AND UPPER(TRIM(s.`student_nic`)) = UPPER(TRIM(u.`user_name`))
+                    )
+                )";
+        $academicYear = trim((string) ($filters['academic_year'] ?? ''));
+        if (!preg_match('/^\d{4}\/\d{4}$/', $academicYear)) {
+            $academicYear = '';
+        }
+        $yearParams = [];
+        $yearTypes = '';
+        $nicSql = "COALESCE(
+                MAX(CASE WHEN en.`student_id` = TRIM(u.`user_name`) THEN en.`student_nic` END),
+                MAX(CASE WHEN en.`nic_key` <> '' AND en.`nic_key` = UPPER(TRIM(u.`user_name`)) THEN en.`student_nic` END)
+            )";
+        if ($academicYear !== '') {
+            $yearSql = '?';
+            $yearParams[] = $academicYear;
+            $yearTypes = 's';
+        } else {
+            $yearSql = "COALESCE(
+                    MAX(CASE WHEN en.`student_id` = TRIM(u.`user_name`) THEN en.`academic_year` END),
+                    MAX(CASE WHEN en.`nic_key` <> '' AND en.`nic_key` = UPPER(TRIM(u.`user_name`)) THEN en.`academic_year` END)
+                )";
+        }
+        $yearJoin = "LEFT JOIN (
+                SELECT s.`student_id`,
+                       TRIM(s.`student_nic`) AS `student_nic`,
+                       UPPER(TRIM(s.`student_nic`)) AS `nic_key`,
+                       SUBSTRING_INDEX(GROUP_CONCAT(se.`academic_year` ORDER BY se.`student_enroll_date` DESC, se.`academic_year` DESC SEPARATOR '||'), '||', 1) AS `academic_year`
+                FROM `student` s
+                INNER JOIN `student_enroll` se ON se.`student_id` = s.`student_id`
+                WHERE se.`academic_year` IS NOT NULL AND TRIM(se.`academic_year`) <> ''
+                GROUP BY s.`student_id`, TRIM(s.`student_nic`), UPPER(TRIM(s.`student_nic`))
+            ) en ON en.`student_id` = TRIM(u.`user_name`)
+                OR (en.`nic_key` <> '' AND en.`nic_key` = UPPER(TRIM(u.`user_name`)))";
+        $nicMatch = "EXISTS (
+                SELECT 1 FROM `student` s
+                WHERE TRIM(s.`student_nic`) <> ''
+                  AND UPPER(TRIM(s.`student_nic`)) = UPPER(TRIM(u.`user_name`))
+                  AND TRIM(u.`user_name`) <> TRIM(s.`student_id`)
+            )";
+        $regMatch = "EXISTS (
+                SELECT 1 FROM `student` s
+                WHERE TRIM(s.`student_id`) = TRIM(u.`user_name`)
+                  AND (
+                    TRIM(s.`student_nic`) = ''
+                    OR UPPER(TRIM(u.`user_name`)) <> UPPER(TRIM(s.`student_nic`))
+                  )
+            )";
+        $sql = "SELECT u.`user_id`, u.`user_name`, u.`user_email`, u.`user_active`, u.`account_locked`,
+                       u.`lock_reason`, u.`locked_at`, u.`locked_by`, u.`user_last_login_timestamp`,
+                       {$yearSql} AS `academic_year`,
+                       {$nicSql} AS `student_nic`,
+                       CASE
+                           WHEN u.`user_table` = 'student' AND {$nicMatch} THEN 'nic'
+                           WHEN u.`user_table` = 'student' AND {$regMatch} THEN 'reg'
+                           ELSE ''
+                       END AS `username_kind`
+                FROM `{$this->table}` u
+                {$yearJoin}
                 WHERE 1=1";
         
         $conditions = [];
@@ -1133,7 +1193,7 @@ class UserModel extends Model {
         
         // Search by username
         if (!empty($filters['search'])) {
-            $conditions[] = "(`user_name` LIKE ? OR `user_email` LIKE ? OR `user_id` LIKE ?)";
+            $conditions[] = "(u.`user_name` LIKE ? OR u.`user_email` LIKE ? OR u.`user_id` LIKE ?)";
             $search = '%' . $filters['search'] . '%';
             $params[] = $search;
             $params[] = $search;
@@ -1143,7 +1203,7 @@ class UserModel extends Model {
         
         // Filter by active status
         if (isset($filters['status']) && $filters['status'] !== '') {
-            $conditions[] = "`user_active` = ?";
+            $conditions[] = "u.`user_active` = ?";
             $params[] = (int)$filters['status'];
             $types .= 'i';
         }
@@ -1151,18 +1211,35 @@ class UserModel extends Model {
         // Filter by lock status
         if (isset($filters['lock_status']) && $filters['lock_status'] !== '') {
             if ($filters['lock_status'] == 'locked') {
-                $conditions[] = "`account_locked` = 1";
+                $conditions[] = "u.`account_locked` = 1";
             } elseif ($filters['lock_status'] == 'unlocked') {
-                $conditions[] = "(`account_locked` = 0 OR `account_locked` IS NULL)";
+                $conditions[] = "(u.`account_locked` = 0 OR u.`account_locked` IS NULL)";
             }
+        }
+
+        if (($filters['username_type'] ?? '') === 'nic') {
+            $conditions[] = "u.`user_table` = 'student' AND {$nicMatch}";
+        } elseif (($filters['username_type'] ?? '') === 'reg') {
+            $conditions[] = "u.`user_table` = 'student' AND {$regMatch}";
+        }
+
+        if ($academicYear !== '') {
+            $conditions[] = "u.`user_table` = 'student' AND EXISTS (
+                SELECT 1 FROM `student` s
+                INNER JOIN `student_enroll` se ON se.`student_id` = s.`student_id`
+                WHERE se.`academic_year` = ?
+                  AND {$studentLink}
+            )";
+            $params[] = $academicYear;
+            $types .= 's';
         }
         
         // Filter by has login (never logged in vs has logged in)
         if (isset($filters['has_login']) && $filters['has_login'] !== '') {
             if ($filters['has_login'] == 'yes') {
-                $conditions[] = "`user_last_login_timestamp` IS NOT NULL";
+                $conditions[] = "u.`user_last_login_timestamp` IS NOT NULL";
             } elseif ($filters['has_login'] == 'no') {
-                $conditions[] = "(`user_last_login_timestamp` IS NULL OR `user_last_login_timestamp` = 0)";
+                $conditions[] = "(u.`user_last_login_timestamp` IS NULL OR u.`user_last_login_timestamp` = 0)";
             }
         }
         
@@ -1186,11 +1263,14 @@ class UserModel extends Model {
             $orderBy = 'user_name';
         }
         $orderDir = isset($filters['order_dir']) && strtoupper($filters['order_dir']) === 'DESC' ? 'DESC' : 'ASC';
-        $sql .= " ORDER BY `{$orderBy}` {$orderDir}";
+        $sql .= " GROUP BY u.`user_id`";
+        $sql .= " ORDER BY u.`{$orderBy}` {$orderDir}";
         
-        if (!empty($params)) {
+        $bindParams = array_merge($yearParams, $params);
+        $bindTypes = $yearTypes . $types;
+        if (!empty($bindParams)) {
             $stmt = $this->db->prepare($sql);
-            $stmt->bind_param($types, ...$params);
+            $stmt->bind_param($bindTypes, ...$bindParams);
             $stmt->execute();
             $result = $stmt->get_result();
         } else {

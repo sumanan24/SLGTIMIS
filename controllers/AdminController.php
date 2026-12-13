@@ -48,6 +48,8 @@ class AdminController extends Controller {
                 'status' => $this->get('status', ''),
                 'lock_status' => $this->get('lock_status', ''),
                 'has_login' => $this->get('has_login', ''),
+                'username_type' => $this->get('username_type', ''),
+                'academic_year' => $this->get('academic_year', ''),
                 'order_by' => $this->get('order_by', 'user_name'),
                 'order_dir' => $this->get('order_dir', 'ASC')
             ];
@@ -60,6 +62,8 @@ class AdminController extends Controller {
             $users = $userModel->getAllUsersWithLockStatus($filters);
             $lockedCount = count($userModel->getLockedAccounts());
             $totalUsers = count($userModel->getAllUsersWithLockStatus([])); // Get total without filters
+            require_once BASE_PATH . '/models/StudentModel.php';
+            $studentModel = new StudentModel();
             
             $data = [
                 'title' => 'User Management',
@@ -67,6 +71,7 @@ class AdminController extends Controller {
                 'users' => $users,
                 'lockedCount' => $lockedCount,
                 'totalUsers' => $totalUsers,
+                'academicYears' => $studentModel->getAcademicYears(),
                 'filters' => $filters,
                 'message' => $_SESSION['message'] ?? null,
                 'error' => $_SESSION['error'] ?? null
@@ -238,6 +243,90 @@ class AdminController extends Controller {
             } else {
                 $this->json(['success' => false, 'message' => 'Failed to reset password'], 500);
             }
+        } catch (Exception $e) {
+            $this->json(['success' => false, 'message' => 'Error: ' . $e->getMessage()], 500);
+        }
+    }
+
+    /**
+     * Change a student login from the registration number to the NIC.
+     * The password is left as it is.
+     */
+    public function changeUsernameToNic() {
+        if (!$this->checkAdmin()) {
+            $this->json(['success' => false, 'message' => 'Access denied'], 403);
+            return;
+        }
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            $this->json(['success' => false, 'message' => 'Invalid request method'], 405);
+            return;
+        }
+
+        $userId = (int) $this->post('user_id');
+        if ($userId <= 0) {
+            $this->json(['success' => false, 'message' => 'User ID is required'], 400);
+            return;
+        }
+
+        require_once BASE_PATH . '/models/UserModel.php';
+        require_once BASE_PATH . '/core/ActivityLogger.php';
+        $userModel = new UserModel();
+        $activityLogger = new ActivityLogger();
+
+        try {
+            $user = $userModel->find($userId);
+            if (!$user || (string) ($user['user_table'] ?? '') !== 'student') {
+                $this->json(['success' => false, 'message' => 'Student account was not found'], 404);
+                return;
+            }
+
+            $current = trim((string) ($user['user_name'] ?? ''));
+            $nic = strtoupper($this->studentNicForUser($user));
+            if ($nic === '') {
+                $this->json(['success' => false, 'message' => 'This student has no NIC'], 400);
+                return;
+            }
+            if (!preg_match('/^(\d{9}[VX]|\d{12})$/', $nic)) {
+                $this->json(['success' => false, 'message' => 'NIC ' . $nic . ' is not a valid 12-digit or 9-digit V/X number'], 400);
+                return;
+            }
+            if (strcasecmp($current, $nic) === 0) {
+                $this->json(['success' => false, 'message' => 'Username is already the NIC'], 400);
+                return;
+            }
+
+            $taken = $userModel->findByUsername($nic);
+            if ($taken && (int) $taken['user_id'] !== $userId) {
+                $this->json(['success' => false, 'message' => 'NIC ' . $nic . ' is already used as a username'], 400);
+                return;
+            }
+
+            $db = Database::getInstance();
+            $stmt = $db->prepare("UPDATE `user` SET `user_name` = ? WHERE `user_id` = ? AND `user_table` = 'student'");
+            if (!$stmt) {
+                $this->json(['success' => false, 'message' => 'Could not update the username'], 500);
+                return;
+            }
+            $stmt->bind_param('si', $nic, $userId);
+            $ok = $stmt->execute() && $stmt->affected_rows === 1;
+            $stmt->close();
+            if (!$ok) {
+                $this->json(['success' => false, 'message' => 'Username was not changed'], 500);
+                return;
+            }
+
+            $activityLogger->log(
+                'username_changed',
+                'Student username changed from ' . $current . ' to NIC ' . $nic,
+                'success',
+                $userId,
+                $nic
+            );
+            $this->json([
+                'success' => true,
+                'message' => 'Username changed to ' . $nic,
+                'username' => $nic,
+            ]);
         } catch (Exception $e) {
             $this->json(['success' => false, 'message' => 'Error: ' . $e->getMessage()], 500);
         }

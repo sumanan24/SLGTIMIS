@@ -52,6 +52,25 @@
                                        placeholder="Username, Email, or ID">
                             </div>
                             
+                            <div class="col-md-3">
+                                <label for="username_type" class="form-label">Student username</label>
+                                <select class="form-select" id="username_type" name="username_type">
+                                    <option value="">All</option>
+                                    <option value="nic" <?php echo (isset($filters['username_type']) && $filters['username_type'] === 'nic') ? 'selected' : ''; ?>>NIC</option>
+                                    <option value="reg" <?php echo (isset($filters['username_type']) && $filters['username_type'] === 'reg') ? 'selected' : ''; ?>>Registration number</option>
+                                </select>
+                            </div>
+
+                            <div class="col-md-2">
+                                <label for="academic_year" class="form-label">Academic year</label>
+                                <select class="form-select" id="academic_year" name="academic_year">
+                                    <option value="">All</option>
+                                    <?php foreach (($academicYears ?? []) as $year): ?>
+                                        <option value="<?php echo htmlspecialchars($year); ?>" <?php echo (isset($filters['academic_year']) && $filters['academic_year'] === $year) ? 'selected' : ''; ?>><?php echo htmlspecialchars($year); ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+
                             <div class="col-md-2">
                                 <label for="status" class="form-label">Status</label>
                                 <select class="form-select" id="status" name="status">
@@ -127,6 +146,9 @@
                         <tr>
                             <th>User ID</th>
                             <th>Username</th>
+                            <th>NIC</th>
+                            <th>Username type</th>
+                            <th>Academic year</th>
                             <th>Email</th>
                             <th>Status</th>
                             <th>Lock Status</th>
@@ -139,13 +161,24 @@
                     <tbody>
                         <?php if (empty($users)): ?>
                             <tr>
-                                <td colspan="9" class="text-center text-muted">No users found</td>
+                                <td colspan="12" class="text-center text-muted">No users found</td>
                             </tr>
                         <?php else: ?>
                             <?php foreach ($users as $user): ?>
                                 <tr>
                                     <td><?php echo htmlspecialchars($user['user_id']); ?></td>
                                     <td><strong><?php echo htmlspecialchars($user['user_name']); ?></strong></td>
+                                    <td><?php echo htmlspecialchars(trim((string) ($user['student_nic'] ?? '')) !== '' ? $user['student_nic'] : '—'); ?></td>
+                                    <td>
+                                        <?php if (($user['username_kind'] ?? '') === 'nic'): ?>
+                                            <span class="badge bg-primary">NIC</span>
+                                        <?php elseif (($user['username_kind'] ?? '') === 'reg'): ?>
+                                            <span class="badge bg-info text-dark">Registration no.</span>
+                                        <?php else: ?>
+                                            <span class="text-muted">—</span>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td><?php echo htmlspecialchars(($user['academic_year'] ?? '') !== '' ? $user['academic_year'] : '—'); ?></td>
                                     <td><?php echo htmlspecialchars($user['user_email'] ?? 'N/A'); ?></td>
                                     <td>
                                         <?php if ($user['user_active'] == 1): ?>
@@ -185,6 +218,17 @@
                                         <button type="button" class="btn btn-sm btn-primary reset-password-btn" data-user-id="<?php echo $user['user_id']; ?>" data-username="<?php echo htmlspecialchars($user['user_name']); ?>">
                                             <i class="fas fa-key me-1"></i>Change Password
                                         </button>
+                                        <?php
+                                        $rowNic = strtoupper(trim((string) ($user['student_nic'] ?? '')));
+                                        $canUseNic = ($user['username_kind'] ?? '') === 'reg'
+                                            && $rowNic !== ''
+                                            && strcasecmp($rowNic, (string) $user['user_name']) !== 0;
+                                        ?>
+                                        <?php if ($canUseNic): ?>
+                                            <button type="button" class="btn btn-sm btn-outline-primary change-nic-btn mt-1" data-user-id="<?php echo (int) $user['user_id']; ?>" data-username="<?php echo htmlspecialchars($user['user_name']); ?>" data-nic="<?php echo htmlspecialchars($rowNic); ?>">
+                                                <i class="fas fa-id-card me-1"></i>Change to NIC
+                                            </button>
+                                        <?php endif; ?>
                                     </td>
                                 </tr>
                             <?php endforeach; ?>
@@ -297,6 +341,31 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     });
     
+    document.querySelectorAll('.change-nic-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+            const username = this.dataset.username || '';
+            const nic = this.dataset.nic || '';
+            const userId = this.dataset.userId || '';
+            const ok = confirm('Change this login to the NIC?\n\nUsername: ' + username + '\nNIC: ' + nic + '\n\nThe password stays the same.');
+            if (!ok) return;
+            fetch('<?php echo APP_URL; ?>/admin/change-username-nic', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: 'user_id=' + encodeURIComponent(userId)
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    alert(data.message);
+                    location.reload();
+                } else {
+                    alert(data.message || 'Username was not changed.');
+                }
+            })
+            .catch(() => alert('An error occurred while changing the username.'));
+        });
+    });
+
     document.getElementById('resetPasswordForm').addEventListener('submit', function(e) {
         e.preventDefault();
         
