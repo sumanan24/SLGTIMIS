@@ -152,24 +152,16 @@ class DashboardController extends Controller {
                 'overviewErrors' => $overviewErrors,
             ];
 
-            if ($userModel->getUserRole($uid) === 'DIR') {
-                $data['directorDepartments'] = [];
-                try {
-                    $data['directorDepartments'] = $this->model('DashboardOverviewModel')->getDirectorDepartmentCounts();
-                } catch (Throwable $e) {
-                    error_log('DashboardController director departments: ' . $e->getMessage());
-                    $overviewErrors['departments'] = 'Unable to load department student counts.';
-                    $data['overviewErrors'] = $overviewErrors;
-                }
-                return $this->view('dashboard/director', $data);
-            }
+            $role = $userModel->getUserRole($uid);
+            $data['dashboardHeading'] = $role === 'DIR' ? 'Director dashboard' : 'Dashboard';
+            $data['title'] = $data['dashboardHeading'];
 
-            return $this->view('dashboard/index', $data);
+            return $this->view('dashboard/director', $data);
         } catch (Throwable $e) {
             error_log('DashboardController::index: ' . $e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine());
             $data = $this->fallbackDashboardData($e);
             try {
-                return $this->view('dashboard/index', $data);
+                return $this->view('dashboard/director', $data);
             } catch (Throwable $e2) {
                 error_log('DashboardController::index view: ' . $e2->getMessage());
                 return $this->view('errors/app', [
@@ -349,6 +341,7 @@ class DashboardController extends Controller {
             'canViewDepartments' => false,
             'staffBreakdown' => null,
             'overviewErrors' => [],
+            'dashboardHeading' => 'Dashboard',
             'error' => 'Unable to load some dashboard statistics. ' . $e->getMessage(),
         ];
     }

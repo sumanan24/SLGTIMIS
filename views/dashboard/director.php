@@ -380,7 +380,7 @@ usort($chartCourses, static function ($a, $b) {
     .dd .dd-zero { color: #a8b4c4; font-weight: 600; }
     .dd-grid-2 {
         display: grid;
-        grid-template-columns: 1fr 1fr;
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
         gap: 0.9rem;
     }
     .dd-chart-box { position: relative; width: 100%; border-top: 1px solid var(--line); }
@@ -406,7 +406,7 @@ usort($chartCourses, static function ($a, $b) {
     <header class="dd-hero">
         <div class="dd-hero-row">
             <div>
-                <h1>Director dashboard</h1>
+                <h1><?php echo $h($dashboardHeading ?? 'Dashboard'); ?></h1>
                 <p>Institute + Industrial = full time total, then + part time = full count</p>
                 <div class="dd-hero-meta">
                     <span class="dd-chip"><i class="far fa-calendar"></i> <?php echo $h($now->format('l, d F Y')); ?></span>
@@ -414,13 +414,20 @@ usort($chartCourses, static function ($a, $b) {
                 </div>
             </div>
             <nav class="dd-actions" aria-label="Quick links">
-                <a href="<?php echo $h(APP_URL . '/students?status=Active&enroll_status=Following'); ?>"><i class="fas fa-user-graduate"></i> Following</a>
-                <a class="ghost" href="<?php echo $h(APP_URL . '/staff'); ?>"><i class="fas fa-chalkboard-user"></i> Staff</a>
+                <?php if (!empty($canViewStudents)): ?>
+                    <a href="<?php echo $h(APP_URL . '/students?status=Active&enroll_status=Following'); ?>"><i class="fas fa-user-graduate"></i> Following</a>
+                <?php endif; ?>
+                <?php if (!empty($canViewStaff)): ?>
+                    <a class="ghost" href="<?php echo $h(APP_URL . '/staff'); ?>"><i class="fas fa-chalkboard-user"></i> Staff</a>
+                <?php endif; ?>
                 <a class="ghost" href="<?php echo $h(APP_URL . '/hostel-report'); ?>"><i class="fas fa-bed"></i> Hostel</a>
             </nav>
         </div>
     </header>
 
+    <?php if (!empty($error)): ?>
+        <div class="alert alert-warning"><?php echo $h($error); ?></div>
+    <?php endif; ?>
     <?php if (!empty($overviewErrors)): ?>
         <div class="alert alert-warning"><?php echo $h(implode(' ', $overviewErrors)); ?></div>
     <?php endif; ?>
@@ -586,6 +593,7 @@ usort($chartCourses, static function ($a, $b) {
     </section>
 
     <div class="dd-grid-2">
+        <?php if (!empty($canViewStaff)): ?>
         <section class="dd-panel">
             <div class="dd-panel-head">
                 <div>
@@ -617,6 +625,7 @@ usort($chartCourses, static function ($a, $b) {
                 </div>
             <?php endif; ?>
         </section>
+        <?php endif; ?>
 
         <section class="dd-panel">
             <div class="dd-panel-head">
