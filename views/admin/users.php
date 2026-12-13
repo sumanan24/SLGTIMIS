@@ -140,10 +140,18 @@
                 </div>
             </div>
             
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                <button type="button" class="btn btn-primary" id="changeSelectedNicBtn" disabled>
+                    <i class="fas fa-id-card me-1"></i>Change selected to NIC
+                </button>
+                <span class="text-muted small" id="nicPickCount">Select registration-number logins, then change them to the NIC shown. Passwords stay the same.</span>
+            </div>
+
             <div class="table-responsive">
                 <table class="table table-hover">
                     <thead class="table-light">
                         <tr>
+                            <th style="width:2.5rem;"><input type="checkbox" class="form-check-input" id="nicPickAll" title="Select all that can change to NIC"></th>
                             <th>User ID</th>
                             <th>Username</th>
                             <th>NIC</th>
@@ -161,11 +169,22 @@
                     <tbody>
                         <?php if (empty($users)): ?>
                             <tr>
-                                <td colspan="12" class="text-center text-muted">No users found</td>
+                                <td colspan="13" class="text-center text-muted">No users found</td>
                             </tr>
                         <?php else: ?>
                             <?php foreach ($users as $user): ?>
+                                <?php
+                                $rowNic = strtoupper(trim((string) ($user['student_nic'] ?? '')));
+                                $canUseNic = ($user['username_kind'] ?? '') === 'reg'
+                                    && $rowNic !== ''
+                                    && strcasecmp($rowNic, (string) $user['user_name']) !== 0;
+                                ?>
                                 <tr>
+                                    <td>
+                                        <?php if ($canUseNic): ?>
+                                            <input type="checkbox" class="form-check-input nic-pick" value="<?php echo (int) $user['user_id']; ?>" data-username="<?php echo htmlspecialchars($user['user_name']); ?>" data-nic="<?php echo htmlspecialchars($rowNic); ?>">
+                                        <?php endif; ?>
+                                    </td>
                                     <td><?php echo htmlspecialchars($user['user_id']); ?></td>
                                     <td><strong><?php echo htmlspecialchars($user['user_name']); ?></strong></td>
                                     <td><?php echo htmlspecialchars(trim((string) ($user['student_nic'] ?? '')) !== '' ? $user['student_nic'] : '—'); ?></td>
@@ -218,12 +237,6 @@
                                         <button type="button" class="btn btn-sm btn-primary reset-password-btn" data-user-id="<?php echo $user['user_id']; ?>" data-username="<?php echo htmlspecialchars($user['user_name']); ?>">
                                             <i class="fas fa-key me-1"></i>Change Password
                                         </button>
-                                        <?php
-                                        $rowNic = strtoupper(trim((string) ($user['student_nic'] ?? '')));
-                                        $canUseNic = ($user['username_kind'] ?? '') === 'reg'
-                                            && $rowNic !== ''
-                                            && strcasecmp($rowNic, (string) $user['user_name']) !== 0;
-                                        ?>
                                         <?php if ($canUseNic): ?>
                                             <button type="button" class="btn btn-sm btn-outline-primary change-nic-btn mt-1" data-user-id="<?php echo (int) $user['user_id']; ?>" data-username="<?php echo htmlspecialchars($user['user_name']); ?>" data-nic="<?php echo htmlspecialchars($rowNic); ?>">
                                                 <i class="fas fa-id-card me-1"></i>Change to NIC
@@ -341,6 +354,56 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     });
     
+    const nicPickAll = document.getElementById('nicPickAll');
+    const nicPickCount = document.getElementById('nicPickCount');
+    const changeSelectedNicBtn = document.getElementById('changeSelectedNicBtn');
+    const nicPicks = () => Array.from(document.querySelectorAll('.nic-pick'));
+    function refreshNicPick() {
+        const boxes = nicPicks();
+        const chosen = boxes.filter(box => box.checked);
+        if (changeSelectedNicBtn) changeSelectedNicBtn.disabled = chosen.length === 0;
+        if (nicPickCount) {
+            nicPickCount.textContent = chosen.length
+                ? chosen.length + ' selected. Passwords stay the same.'
+                : 'Select registration-number logins, then change them to the NIC shown. Passwords stay the same.';
+        }
+        if (nicPickAll) nicPickAll.checked = boxes.length > 0 && chosen.length === boxes.length;
+    }
+    nicPicks().forEach(box => box.addEventListener('change', refreshNicPick));
+    if (nicPickAll) {
+        nicPickAll.addEventListener('change', function() {
+            nicPicks().forEach(box => { box.checked = nicPickAll.checked; });
+            refreshNicPick();
+        });
+    }
+    if (changeSelectedNicBtn) {
+        changeSelectedNicBtn.addEventListener('click', function() {
+            const chosen = nicPicks().filter(box => box.checked);
+            if (!chosen.length) return;
+            const preview = chosen.slice(0, 8).map(box => box.dataset.username + ' → ' + box.dataset.nic).join('\n');
+            const more = chosen.length > 8 ? '\n…and ' + (chosen.length - 8) + ' more' : '';
+            if (!confirm('Change ' + chosen.length + ' username' + (chosen.length === 1 ? '' : 's') + ' to NIC?\n\n' + preview + more + '\n\nPasswords stay the same.')) return;
+            const body = chosen.map(box => 'user_ids[]=' + encodeURIComponent(box.value)).join('&');
+            changeSelectedNicBtn.disabled = true;
+            fetch('<?php echo APP_URL; ?>/admin/change-usernames-nic', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: body
+            })
+            .then(response => response.json())
+            .then(data => {
+                const skipped = Array.isArray(data.skipped) && data.skipped.length ? '\n\nNot changed:\n' + data.skipped.join('\n') : '';
+                alert((data.message || 'Done.') + skipped);
+                if (data.updated > 0) location.reload();
+                else refreshNicPick();
+            })
+            .catch(() => {
+                alert('An error occurred while changing the usernames.');
+                refreshNicPick();
+            });
+        });
+    }
+
     document.querySelectorAll('.change-nic-btn').forEach(btn => {
         btn.addEventListener('click', function() {
             const username = this.dataset.username || '';

@@ -21,6 +21,7 @@ return [
     'admin/unlock-account' => 'AdminController@unlockAccount',
     'admin/reset-password' => 'AdminController@resetPassword',
     'admin/change-username-nic' => 'AdminController@changeUsernameToNic',
+    'admin/change-usernames-nic' => 'AdminController@changeUsernamesToNic',
     'admin/activity-logs' => 'AdminController@activityLogs',
     'admin/backup-db' => 'AdminController@backupDb',
     'admin/backup-files' => 'AdminController@backupFiles',

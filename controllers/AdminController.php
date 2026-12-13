@@ -274,62 +274,125 @@ class AdminController extends Controller {
         $activityLogger = new ActivityLogger();
 
         try {
-            $user = $userModel->find($userId);
-            if (!$user || (string) ($user['user_table'] ?? '') !== 'student') {
-                $this->json(['success' => false, 'message' => 'Student account was not found'], 404);
-                return;
-            }
-
-            $current = trim((string) ($user['user_name'] ?? ''));
-            $nic = strtoupper($this->studentNicForUser($user));
-            if ($nic === '') {
-                $this->json(['success' => false, 'message' => 'This student has no NIC'], 400);
-                return;
-            }
-            if (!preg_match('/^(\d{9}[VX]|\d{12})$/', $nic)) {
-                $this->json(['success' => false, 'message' => 'NIC ' . $nic . ' is not a valid 12-digit or 9-digit V/X number'], 400);
-                return;
-            }
-            if (strcasecmp($current, $nic) === 0) {
-                $this->json(['success' => false, 'message' => 'Username is already the NIC'], 400);
-                return;
-            }
-
-            $taken = $userModel->findByUsername($nic);
-            if ($taken && (int) $taken['user_id'] !== $userId) {
-                $this->json(['success' => false, 'message' => 'NIC ' . $nic . ' is already used as a username'], 400);
-                return;
-            }
-
-            $db = Database::getInstance();
-            $stmt = $db->prepare("UPDATE `user` SET `user_name` = ? WHERE `user_id` = ? AND `user_table` = 'student'");
-            if (!$stmt) {
-                $this->json(['success' => false, 'message' => 'Could not update the username'], 500);
-                return;
-            }
-            $stmt->bind_param('si', $nic, $userId);
-            $ok = $stmt->execute() && $stmt->affected_rows === 1;
-            $stmt->close();
-            if (!$ok) {
-                $this->json(['success' => false, 'message' => 'Username was not changed'], 500);
-                return;
-            }
-
-            $activityLogger->log(
-                'username_changed',
-                'Student username changed from ' . $current . ' to NIC ' . $nic,
-                'success',
-                $userId,
-                $nic
-            );
+            $result = $this->applyUsernameToNic($userModel, $activityLogger, $userId);
             $this->json([
-                'success' => true,
-                'message' => 'Username changed to ' . $nic,
-                'username' => $nic,
-            ]);
+                'success' => $result['ok'],
+                'message' => $result['message'],
+                'username' => $result['username'] ?? '',
+            ], $result['ok'] ? 200 : 400);
         } catch (Exception $e) {
             $this->json(['success' => false, 'message' => 'Error: ' . $e->getMessage()], 500);
         }
+    }
+
+    /**
+     * Change several student logins from registration number to NIC.
+     */
+    public function changeUsernamesToNic() {
+        if (!$this->checkAdmin()) {
+            $this->json(['success' => false, 'message' => 'Access denied'], 403);
+            return;
+        }
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            $this->json(['success' => false, 'message' => 'Invalid request method'], 405);
+            return;
+        }
+
+        $rawIds = $this->post('user_ids', []);
+        if (!is_array($rawIds)) {
+            $rawIds = [$rawIds];
+        }
+        $ids = [];
+        foreach ($rawIds as $id) {
+            $id = (int) $id;
+            if ($id > 0) {
+                $ids[$id] = $id;
+            }
+        }
+        $ids = array_values($ids);
+        if ($ids === []) {
+            $this->json(['success' => false, 'message' => 'Select at least one student'], 400);
+            return;
+        }
+        if (count($ids) > 500) {
+            $this->json(['success' => false, 'message' => 'Select 500 students or fewer at a time'], 400);
+            return;
+        }
+
+        require_once BASE_PATH . '/models/UserModel.php';
+        require_once BASE_PATH . '/core/ActivityLogger.php';
+        $userModel = new UserModel();
+        $activityLogger = new ActivityLogger();
+
+        $updated = 0;
+        $skipped = [];
+        foreach ($ids as $userId) {
+            $result = $this->applyUsernameToNic($userModel, $activityLogger, $userId);
+            if ($result['ok']) {
+                $updated++;
+                continue;
+            }
+            $skipped[] = ($result['username'] !== '' ? $result['username'] . ': ' : '') . $result['message'];
+        }
+
+        $message = $updated . ' username' . ($updated === 1 ? '' : 's') . ' changed to NIC.';
+        if ($skipped !== []) {
+            $message .= ' ' . count($skipped) . ' not changed.';
+        }
+        $this->json([
+            'success' => $updated > 0,
+            'message' => $message,
+            'updated' => $updated,
+            'skipped' => $skipped,
+        ]);
+    }
+
+    /**
+     * @return array{ok:bool,message:string,username:string}
+     */
+    private function applyUsernameToNic($userModel, $activityLogger, int $userId): array {
+        $user = $userModel->find($userId);
+        if (!$user || (string) ($user['user_table'] ?? '') !== 'student') {
+            return ['ok' => false, 'message' => 'Student account was not found', 'username' => ''];
+        }
+
+        $current = trim((string) ($user['user_name'] ?? ''));
+        $nic = strtoupper($this->studentNicForUser($user));
+        if ($nic === '') {
+            return ['ok' => false, 'message' => 'This student has no NIC', 'username' => $current];
+        }
+        if (!preg_match('/^(\d{9}[VX]|\d{12})$/', $nic)) {
+            return ['ok' => false, 'message' => 'NIC ' . $nic . ' is not a valid 12-digit or 9-digit V/X number', 'username' => $current];
+        }
+        if (strcasecmp($current, $nic) === 0) {
+            return ['ok' => false, 'message' => 'Username is already the NIC', 'username' => $current];
+        }
+
+        $taken = $userModel->findByUsername($nic);
+        if ($taken && (int) $taken['user_id'] !== $userId) {
+            return ['ok' => false, 'message' => 'NIC ' . $nic . ' is already used as a username', 'username' => $current];
+        }
+
+        $db = Database::getInstance();
+        $stmt = $db->prepare("UPDATE `user` SET `user_name` = ? WHERE `user_id` = ? AND `user_table` = 'student'");
+        if (!$stmt) {
+            return ['ok' => false, 'message' => 'Could not update the username', 'username' => $current];
+        }
+        $stmt->bind_param('si', $nic, $userId);
+        $ok = $stmt->execute() && $stmt->affected_rows === 1;
+        $stmt->close();
+        if (!$ok) {
+            return ['ok' => false, 'message' => 'Username was not changed', 'username' => $current];
+        }
+
+        $activityLogger->log(
+            'username_changed',
+            'Student username changed from ' . $current . ' to NIC ' . $nic,
+            'success',
+            $userId,
+            $nic
+        );
+        return ['ok' => true, 'message' => 'Username changed to ' . $nic, 'username' => $nic];
     }
 
     /** @param array<string,mixed> $user */
