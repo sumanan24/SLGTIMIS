@@ -485,7 +485,10 @@ function confirmLdapPasswordSync(form) {
         : 'Write each student\'s NIC into LDAP only where no directory password is stored? Existing LDAP passwords stay as they are. Staff accounts are skipped.';
     return confirm(text);
 }
-(function () {
+function startLdapPasswordActions() {
+    if (typeof bootstrap === 'undefined' || !bootstrap.Modal) {
+        return;
+    }
     const resetModalEl = document.getElementById('ldapResetModal');
     const credModalEl = document.getElementById('ldapCredModal');
     if (!resetModalEl || !credModalEl) return;
@@ -581,7 +584,14 @@ function confirmLdapPasswordSync(form) {
             headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
             body: body.toString()
         })
-        .then(function (r) { return r.json(); })
+        .then(function (r) { return r.text(); })
+        .then(function (text) {
+            try {
+                return JSON.parse(text);
+            } catch (err) {
+                throw new Error('Password change did not return a result. Reload the page and try again.');
+            }
+        })
         .then(function (data) {
             submitBtn.disabled = false;
             if (!data.success) {
@@ -600,9 +610,9 @@ function confirmLdapPasswordSync(form) {
             document.getElementById('ldapCredPass').textContent = data.wifi_password || '';
             credModal.show();
         })
-        .catch(function () {
+        .catch(function (err) {
             submitBtn.disabled = false;
-            alert('Could not change the password. Check the network and try again.');
+            alert(err && err.message ? err.message : 'Could not change the password. Check the network and try again.');
         });
     });
 
@@ -625,7 +635,14 @@ function confirmLdapPasswordSync(form) {
                 headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
                 body: body.toString()
             })
-            .then(function (r) { return r.json(); })
+            .then(function (r) { return r.text(); })
+            .then(function (text) {
+                try {
+                    return JSON.parse(text);
+                } catch (err) {
+                    throw new Error('View password did not return a result. Reload the page and try again.');
+                }
+            })
             .then(function (data) {
                 if (!data.success) {
                     pass.textContent = '—';
@@ -641,9 +658,9 @@ function confirmLdapPasswordSync(form) {
                     note.textContent = data.message || 'The LDAP password is a hash and cannot be read.';
                 }
             })
-            .catch(function () {
+            .catch(function (err) {
                 pass.textContent = '—';
-                note.textContent = 'Could not read the LDAP password. Check the network and try again.';
+                note.textContent = err && err.message ? err.message : 'Could not read the LDAP password. Check the network and try again.';
             });
         });
     });
@@ -661,5 +678,10 @@ function confirmLdapPasswordSync(form) {
             setTimeout(function () { btn.innerHTML = '<i class="fas fa-copy me-1" aria-hidden="true"></i>Copy all'; }, 1200);
         }
     });
-})();
+}
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', startLdapPasswordActions);
+} else {
+    startLdapPasswordActions();
+}
 </script>
