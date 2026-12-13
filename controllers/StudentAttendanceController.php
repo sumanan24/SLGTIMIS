@@ -1,7 +1,7 @@
 <?php
 /**
  * Student Attendance Controller
- * Calendar shows fingerprint attendance (In–Out > 7 hours = Present)
+ * Calendar shows fingerprint attendance (In 7:00–9:00 and Out 15:30–17:00 = Present)
  * and staff manual marks (manual overrides finger when saved).
  */
 

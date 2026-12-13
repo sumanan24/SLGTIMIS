@@ -1,7 +1,7 @@
 <?php
 /**
  * Director dashboard — SLGTI navy theme.
- * Main focus: Following, Internship, Completed numbers.
+ * First view: Institute + Industrial = full-time total, then + Part time = full count.
  */
 $h = function ($value) {
     return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
@@ -13,7 +13,9 @@ $now = new DateTime('now', new DateTimeZone('Asia/Colombo'));
 $modes = $studyModeTotals ?? [];
 $following = $modes['Following'] ?? ['full_time' => 0, 'part_time' => 0, 'total' => 0];
 $internship = $modes['Internship'] ?? ['full_time' => 0, 'part_time' => 0, 'total' => 0];
-$completed = $modes['Completed'] ?? ['full_time' => 0, 'part_time' => 0, 'total' => 0];
+$partTimeStudents = (int) ($modes['part_time'] ?? ($following['part_time'] ?? 0));
+$fullTimeTotal = (int) ($modes['full_time'] ?? 0);
+$fullCount = $fullTimeTotal + $partTimeStudents;
 $departments = $directorDepartments ?? [];
 $hostels = $hostelOverview['hostels'] ?? [];
 $hostelTotals = $hostelOverview['totals'] ?? [];
@@ -27,16 +29,55 @@ $linked = function ($count, array $extra) use ($n, $h, $stuUrl) {
     $count = (int) $count;
     $text = $n($count);
     if ($count < 1) {
-        return '<span class="dd-zero">' . $text . '</span>';
+        return '<span class="dd-zero">–</span>';
     }
     return '<a class="dd-link-num" href="' . $h($stuUrl($extra)) . '">' . $text . '</a>';
 };
 $yearRows = [];
 foreach ($yearWiseStudents ?? [] as $yr) {
-    if ((int) ($yr['following'] ?? 0) + (int) ($yr['internship'] ?? 0) > 0) {
+    $active = (int) ($yr['following'] ?? 0) + (int) ($yr['internship'] ?? 0) + (int) ($yr['completed'] ?? 0);
+    if ($active > 0) {
         $yearRows[] = $yr;
     }
 }
+$chartYears = [];
+foreach (array_reverse($yearRows) as $yr) {
+    $chartYears[] = [
+        'label' => (string) ($yr['academic_year'] ?? ''),
+        'full' => (int) ($yr['following_full'] ?? 0) + (int) ($yr['internship_full'] ?? 0),
+        'part' => (int) ($yr['following_part'] ?? 0) + (int) ($yr['internship_part'] ?? 0),
+        'completed' => (int) ($yr['completed'] ?? 0),
+    ];
+}
+$chartCourses = [];
+foreach ($yearRows as $yr) {
+    foreach ($yr['departments'] ?? [] as $dept) {
+        foreach ($dept['courses'] ?? [] as $course) {
+            $name = trim((string) ($course['course_name'] ?? ''));
+            if ($name === '') {
+                $name = trim((string) ($course['course_id'] ?? 'Course'));
+            }
+            if (!isset($chartCourses[$name])) {
+                $chartCourses[$name] = [
+                    'label' => $name,
+                    'course_id' => trim((string) ($course['course_id'] ?? '')),
+                    'full' => 0,
+                    'part' => 0,
+                    'completed' => 0,
+                ];
+            }
+            $chartCourses[$name]['full'] += (int) ($course['following_full'] ?? 0) + (int) ($course['internship_full'] ?? 0);
+            $chartCourses[$name]['part'] += (int) ($course['following_part'] ?? 0) + (int) ($course['internship_part'] ?? 0);
+            $chartCourses[$name]['completed'] += (int) ($course['completed'] ?? 0);
+        }
+    }
+}
+$chartCourses = array_values($chartCourses);
+usort($chartCourses, static function ($a, $b) {
+    $ta = $a['full'] + $a['part'] + $a['completed'];
+    $tb = $b['full'] + $b['part'] + $b['completed'];
+    return $tb <=> $ta;
+});
 ?>
 <style>
     .dd {
@@ -52,8 +93,8 @@ foreach ($yearWiseStudents ?? [] as $yr) {
         --follow-bg: #edf8f1;
         --intern: #9a5b12;
         --intern-bg: #fff5e8;
-        --done: #0d6e6a;
-        --done-bg: #eaf7f6;
+        --total: #0b4f9c;
+        --total-bg: #eef4fb;
         --link: #0b4f9c;
         --radius: 12px;
         --shadow: 0 1px 2px rgba(0, 31, 63, 0.05), 0 6px 18px rgba(0, 31, 63, 0.05);
@@ -132,96 +173,79 @@ foreach ($yearWiseStudents ?? [] as $yr) {
     .dd-actions a:hover { filter: brightness(0.97); color: var(--navy); }
     .dd-actions a.ghost:hover { background: rgba(255, 255, 255, 0.2); color: #fff; }
 
-    .dd-follow-block {
-        margin-bottom: 0.85rem;
-        padding: 1rem 1.05rem 1.05rem;
-        border: 1px solid var(--follow-line, #b7ebcd);
-        border-radius: var(--radius);
-        background: linear-gradient(180deg, var(--follow-bg), #fff 70%);
-        box-shadow: var(--shadow);
-    }
-    .dd-follow-head {
+    .dd-ledger {
         display: flex;
-        align-items: baseline;
-        justify-content: space-between;
-        gap: 0.75rem;
-        flex-wrap: wrap;
-        margin-bottom: 0.75rem;
-    }
-    .dd-follow-head h2 {
-        margin: 0;
-        font-size: 0.95rem;
-        font-weight: 800;
-        color: var(--follow);
-        letter-spacing: 0.02em;
-        text-transform: uppercase;
-    }
-    .dd-follow-head span {
-        color: var(--muted);
-        font-size: 0.82rem;
-    }
-    .dd-follow-head strong { color: var(--navy); font-weight: 750; }
-    .dd-mode-pair {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 0.7rem;
-    }
-    .dd-mode-card {
-        display: block;
-        padding: 0.95rem 1rem;
-        border-radius: 10px;
-        border: 1px solid var(--line);
+        align-items: stretch;
+        margin-bottom: 0.95rem;
+        border: 1px solid #c5d4e8;
+        border-radius: var(--radius);
         background: #fff;
+        box-shadow: var(--shadow);
+        overflow: hidden;
+    }
+    .dd-cell {
+        flex: 1 1 0;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 1.1rem;
+        padding: 1rem 1rem 1.05rem;
         text-decoration: none;
         color: inherit;
-        transition: border-color .15s ease, box-shadow .15s ease;
+        border-right: 1px solid #e6edf5;
     }
-    a.dd-mode-card:hover {
-        border-color: #9eb6d8;
-        box-shadow: 0 6px 16px rgba(0, 31, 63, 0.08);
-        color: inherit;
+    .dd-cell:hover { color: inherit; background: #f8fbff; }
+    .dd-cell.is-institute { background: linear-gradient(180deg, #f3faf6 0%, #fff 70%); }
+    .dd-cell.is-industrial { background: linear-gradient(180deg, #fff8f0 0%, #fff 70%); }
+    .dd-cell.is-part { background: linear-gradient(180deg, #f6f3fb 0%, #fff 70%); }
+    .dd-cell.is-count {
+        background: var(--navy);
+        border-right: 0;
     }
-    .dd-mode-card small {
+    .dd-cell.is-count:hover { background: var(--navy-mid); color: #fff; }
+    .dd-cell .kicker {
         display: block;
-        color: var(--muted);
-        font-size: 0.78rem;
-        font-weight: 750;
-        letter-spacing: 0.04em;
-        text-transform: uppercase;
-    }
-    .dd-mode-card b {
-        display: block;
-        margin-top: 0.35rem;
-        font-size: 2rem;
+        font-size: 0.68rem;
         font-weight: 800;
-        line-height: 1.1;
-        letter-spacing: -0.02em;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--navy);
+    }
+    .dd-cell.is-institute .kicker { color: var(--follow); }
+    .dd-cell.is-industrial .kicker { color: var(--intern); }
+    .dd-cell.is-part .kicker { color: #5b4b8a; }
+    .dd-cell.is-count .kicker,
+    .dd-cell.is-count .label,
+    .dd-cell.is-count b { color: #fff; }
+    .dd-cell .label {
+        display: block;
+        margin-top: 0.22rem;
+        color: var(--muted);
+        font-size: 0.75rem;
+        font-weight: 650;
+        line-height: 1.3;
+    }
+    .dd-cell b {
+        display: block;
+        font-size: 2.05rem;
+        font-weight: 800;
+        line-height: 1;
+        letter-spacing: -0.03em;
         font-variant-numeric: tabular-nums;
         color: var(--navy);
     }
-    .dd-status-row {
+    .dd-op {
+        flex: 0 0 2.1rem;
         display: flex;
-        flex-wrap: wrap;
-        gap: 0.5rem;
-        margin-bottom: 0.85rem;
-    }
-    .dd-status-pill {
-        display: inline-flex;
         align-items: center;
-        gap: 0.45rem;
-        padding: 0.45rem 0.8rem;
-        border-radius: 999px;
-        border: 1px solid var(--line);
-        background: #fff;
-        text-decoration: none;
-        color: var(--ink);
-        font-size: 0.82rem;
-        font-weight: 650;
+        justify-content: center;
+        background: #f4f7fb;
+        color: #7b8da3;
+        font-size: 1.15rem;
+        font-weight: 800;
+        border-right: 1px solid #e6edf5;
     }
-    a.dd-status-pill:hover { border-color: #9eb6d8; background: #f5f8fd; color: var(--ink); }
-    .dd-status-pill.is-intern { border-color: #f0d2a8; background: var(--intern-bg); }
-    .dd-status-pill.is-done { border-color: #b5e7e1; background: var(--done-bg); }
-    .dd-status-pill strong { font-variant-numeric: tabular-nums; color: var(--navy); }
 
     .dd-panel {
         background: var(--panel);
@@ -291,8 +315,47 @@ foreach ($yearWiseStudents ?? [] as $yr) {
     }
     .dd th.col-follow { background: var(--follow-bg); color: var(--follow); }
     .dd th.col-intern { background: var(--intern-bg); color: var(--intern); }
-    .dd th.col-done { background: var(--done-bg); color: var(--done); }
-    .dd tbody tr:hover td { background: #f8fafc; }
+    .dd table:not(.dd-sheet) tbody tr:hover td { background: #f8fafc; }
+    .dd table.dd-sheet { border-collapse: separate; border-spacing: 0; }
+    .dd table.dd-sheet th,
+    .dd table.dd-sheet td { text-align: center; padding: 0.7rem 0.55rem; }
+    .dd table.dd-sheet th:first-child,
+    .dd table.dd-sheet td:first-child { text-align: left; padding-left: 1rem; }
+    .dd table.dd-sheet thead th {
+        border-bottom: 0;
+        font-size: 0.66rem;
+        letter-spacing: 0.06em;
+    }
+    .dd table.dd-sheet thead tr:last-child th {
+        font-size: 0.62rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        border-bottom: 1px solid #e4ebf4;
+    }
+    .dd table.dd-sheet th.ft-h { background: #d6e6fa; color: #0d47a1; }
+    .dd table.dd-sheet th.ft-sub { background: #f3f8fe; color: #1565c0; }
+    .dd table.dd-sheet th.pt-h { background: #ffe4c4; color: #e65100; }
+    .dd table.dd-sheet th.pt-sub { background: #fff6eb; color: #ef6c00; }
+    .dd table.dd-sheet th.done-h { background: #e6d5f5; color: #4a148c; }
+    .dd table.dd-sheet th.done-sub { background: #f8f1fc; color: #6a1b9a; }
+    .dd table.dd-sheet th.all-h { background: #d9e6f5; color: #0b4f9c; }
+    .dd table.dd-sheet td.ft { background: #f5f9fe; }
+    .dd table.dd-sheet td.ft-sum { background: #e7f1fc; font-weight: 750; }
+    .dd table.dd-sheet td.pt { background: #fff8f1; }
+    .dd table.dd-sheet td.pt-sum { background: #ffefd9; font-weight: 750; }
+    .dd table.dd-sheet td.done { background: #faf6fd; }
+    .dd table.dd-sheet td.done-sum { background: #f3e8fa; font-weight: 750; }
+    .dd table.dd-sheet td.all { background: #eef3fa; }
+    .dd table.dd-sheet td.split { box-shadow: inset 2px 0 0 #e7edf4; }
+    .dd table.dd-sheet tbody tr:hover td.ft,
+    .dd table.dd-sheet tbody tr:hover td.ft-sum { background: #d6e6fa; }
+    .dd table.dd-sheet tbody tr:hover td.pt,
+    .dd table.dd-sheet tbody tr:hover td.pt-sum { background: #ffe4c4; }
+    .dd table.dd-sheet tbody tr:hover td.done,
+    .dd table.dd-sheet tbody tr:hover td.done-sum { background: #e6d5f5; }
+    .dd table.dd-sheet tbody tr:hover td.all,
+    .dd table.dd-sheet tbody tr:hover td:first-child { background: #f4f7fb; }
+    .dd table.dd-sheet .dd-zero { color: #c5ced8; font-weight: 650; }
     .dd .num {
         text-align: right;
         font-variant-numeric: tabular-nums;
@@ -320,6 +383,8 @@ foreach ($yearWiseStudents ?? [] as $yr) {
         grid-template-columns: 1fr 1fr;
         gap: 0.9rem;
     }
+    .dd-chart-box { position: relative; width: 100%; border-top: 1px solid var(--line); }
+    .dd-chart-box canvas { width: 100% !important; }
     .dd-empty {
         margin: 0;
         padding: 1.1rem 1.05rem;
@@ -328,8 +393,10 @@ foreach ($yearWiseStudents ?? [] as $yr) {
     }
 
     @media (max-width: 960px) {
-        .dd-mode-pair,
         .dd-grid-2 { grid-template-columns: 1fr; }
+        .dd-ledger { flex-direction: column; }
+        .dd-cell { border-right: 0; border-bottom: 1px solid #e6edf5; }
+        .dd-op { flex: 0 0 1.7rem; border-right: 0; border-bottom: 1px solid #e6edf5; }
         .dd-actions { width: 100%; }
         .dd-actions a { flex: 1; justify-content: center; }
     }
@@ -340,7 +407,7 @@ foreach ($yearWiseStudents ?? [] as $yr) {
         <div class="dd-hero-row">
             <div>
                 <h1>Director dashboard</h1>
-                <p>Institute overview · Following, Internship and Completed</p>
+                <p>Institute + Industrial = full time total, then + part time = full count</p>
                 <div class="dd-hero-meta">
                     <span class="dd-chip"><i class="far fa-calendar"></i> <?php echo $h($now->format('l, d F Y')); ?></span>
                     <span class="dd-chip"><i class="fas fa-layer-group"></i> All academic years</span>
@@ -358,110 +425,162 @@ foreach ($yearWiseStudents ?? [] as $yr) {
         <div class="alert alert-warning"><?php echo $h(implode(' ', $overviewErrors)); ?></div>
     <?php endif; ?>
 
-    <section class="dd-follow-block" aria-label="Following students">
-        <div class="dd-follow-head">
-            <h2>Following</h2>
-            <span>Total <strong><?php echo $n($following['total'] ?? 0); ?></strong> · in class now</span>
-        </div>
-        <div class="dd-mode-pair">
-            <a class="dd-mode-card" href="<?php echo $h($stuUrl(['enroll_status' => 'Following', 'course_mode' => 'Full'])); ?>">
-                <small>Full time</small>
-                <b><?php echo $n($following['full_time'] ?? 0); ?></b>
-            </a>
-            <a class="dd-mode-card" href="<?php echo $h($stuUrl(['enroll_status' => 'Following', 'course_mode' => 'Part'])); ?>">
-                <small>Part time</small>
-                <b><?php echo $n($following['part_time'] ?? 0); ?></b>
-            </a>
-        </div>
+    <section class="dd-ledger" aria-label="Student counts">
+        <a class="dd-cell is-institute" href="<?php echo $h($stuUrl(['enroll_status' => 'Following', 'course_mode' => 'Full'])); ?>">
+            <span>
+                <span class="kicker">Institute</span>
+                <span class="label">Full time only</span>
+            </span>
+            <b><?php echo $n($following['full_time'] ?? 0); ?></b>
+        </a>
+        <span class="dd-op" aria-hidden="true">+</span>
+        <a class="dd-cell is-industrial" href="<?php echo $h($stuUrl(['enroll_status' => 'Internship'])); ?>">
+            <span>
+                <span class="kicker">Industrial</span>
+                <span class="label">Internship</span>
+            </span>
+            <b><?php echo $n($internship['total'] ?? 0); ?></b>
+        </a>
+        <span class="dd-op" aria-hidden="true">=</span>
+        <a class="dd-cell" href="<?php echo $h($stuUrl(['course_mode' => 'Full'])); ?>">
+            <span>
+                <span class="kicker">Full time total</span>
+                <span class="label">Institute + Industrial</span>
+            </span>
+            <b><?php echo $n($fullTimeTotal); ?></b>
+        </a>
+        <span class="dd-op" aria-hidden="true">+</span>
+        <a class="dd-cell is-part" href="<?php echo $h($stuUrl(['course_mode' => 'Part'])); ?>">
+            <span>
+                <span class="kicker">Part time</span>
+                <span class="label">Current students</span>
+            </span>
+            <b><?php echo $n($partTimeStudents); ?></b>
+        </a>
+        <span class="dd-op" aria-hidden="true">=</span>
+        <a class="dd-cell is-count" href="<?php echo $h($stuUrl([])); ?>">
+            <span>
+                <span class="kicker">Full total</span>
+                <span class="label">Full time + Part time</span>
+            </span>
+            <b><?php echo $n($fullCount); ?></b>
+        </a>
     </section>
-
-    <div class="dd-status-row" aria-label="Other student counts">
-        <a class="dd-status-pill is-intern" href="<?php echo $h($stuUrl(['enroll_status' => 'Internship'])); ?>">
-            Internship <strong><?php echo $n($internship['total'] ?? 0); ?></strong>
-        </a>
-        <a class="dd-status-pill is-done" href="<?php echo $h($stuUrl(['enroll_status' => 'Completed'])); ?>">
-            Completed <strong><?php echo $n($completed['total'] ?? 0); ?></strong>
-        </a>
-        <span class="dd-status-pill">
-            Current students <strong><?php echo $n($totalStudents ?? 0); ?></strong>
-        </span>
-    </div>
 
     <section class="dd-panel">
         <div class="dd-panel-head">
             <div>
-                <h2>By academic year</h2>
-                <p>Newest year first. Tap a number to open that list.</p>
+                <h2>Academic year</h2>
+                <p>Table first, then the chart. Tap a number to open that list.</p>
             </div>
         </div>
         <?php if ($yearRows === []): ?>
-            <p class="dd-empty">No following or internship students found.</p>
+            <p class="dd-empty">No following, internship, or completed students found.</p>
         <?php else: ?>
             <div class="table-responsive">
-                <table>
+                <table class="dd-sheet">
                     <thead>
                         <tr>
-                            <th>Year</th>
-                            <th class="num col-follow">Following full</th>
-                            <th class="num col-follow">Following part</th>
-                            <th class="num col-intern">Internship full</th>
-                            <th class="num col-intern">Internship part</th>
+                            <th rowspan="2">Year</th>
+                            <th class="grp ft-h" colspan="3">Full time</th>
+                            <th class="grp pt-h split" colspan="3">Part time</th>
+                            <th class="grp done-h split" colspan="3">Completed</th>
+                            <th class="all-h split" rowspan="2">Full total</th>
+                        </tr>
+                        <tr>
+                            <th class="ft-sub">Institute</th>
+                            <th class="ft-sub">Industrial</th>
+                            <th class="ft-sub">Total</th>
+                            <th class="pt-sub split">Institute</th>
+                            <th class="pt-sub">Industrial</th>
+                            <th class="pt-sub">Total</th>
+                            <th class="done-sub split">Full time</th>
+                            <th class="done-sub">Part time</th>
+                            <th class="done-sub">Total</th>
                         </tr>
                     </thead>
                     <tbody>
                         <?php foreach ($yearRows as $yr): ?>
-                            <?php $year = (string) ($yr['academic_year'] ?? ''); ?>
+                            <?php
+                            $year = (string) ($yr['academic_year'] ?? '');
+                            $ftInstitute = (int) ($yr['following_full'] ?? 0);
+                            $ftIndustrial = (int) ($yr['internship_full'] ?? 0);
+                            $ftTotal = $ftInstitute + $ftIndustrial;
+                            $ptInstitute = (int) ($yr['following_part'] ?? 0);
+                            $ptIndustrial = (int) ($yr['internship_part'] ?? 0);
+                            $ptTotal = $ptInstitute + $ptIndustrial;
+                            $doneFull = (int) ($yr['completed_full'] ?? 0);
+                            $donePart = (int) ($yr['completed_part'] ?? 0);
+                            $doneTotal = (int) ($yr['completed'] ?? ($doneFull + $donePart));
+                            ?>
                             <tr>
                                 <td><strong><?php echo $h($year); ?></strong></td>
-                                <td class="num"><?php echo $linked($yr['following_full'] ?? 0, ['enroll_status' => 'Following', 'course_mode' => 'Full', 'academic_year' => $year]); ?></td>
-                                <td class="num"><?php echo $linked($yr['following_part'] ?? 0, ['enroll_status' => 'Following', 'course_mode' => 'Part', 'academic_year' => $year]); ?></td>
-                                <td class="num"><?php echo $linked($yr['internship_full'] ?? 0, ['enroll_status' => 'Internship', 'course_mode' => 'Full', 'academic_year' => $year]); ?></td>
-                                <td class="num"><?php echo $linked($yr['internship_part'] ?? 0, ['enroll_status' => 'Internship', 'course_mode' => 'Part', 'academic_year' => $year]); ?></td>
+                                <td class="num ft"><?php echo $linked($ftInstitute, ['enroll_status' => 'Following', 'course_mode' => 'Full', 'academic_year' => $year]); ?></td>
+                                <td class="num ft"><?php echo $linked($ftIndustrial, ['enroll_status' => 'Internship', 'course_mode' => 'Full', 'academic_year' => $year]); ?></td>
+                                <td class="num ft ft-sum"><?php echo $linked($ftTotal, ['course_mode' => 'Full', 'academic_year' => $year]); ?></td>
+                                <td class="num pt split"><?php echo $linked($ptInstitute, ['enroll_status' => 'Following', 'course_mode' => 'Part', 'academic_year' => $year]); ?></td>
+                                <td class="num pt"><?php echo $linked($ptIndustrial, ['enroll_status' => 'Internship', 'course_mode' => 'Part', 'academic_year' => $year]); ?></td>
+                                <td class="num pt pt-sum"><?php echo $linked($ptTotal, ['course_mode' => 'Part', 'academic_year' => $year]); ?></td>
+                                <td class="num done split"><?php echo $linked($doneFull, ['enroll_status' => 'Completed', 'course_mode' => 'Full', 'academic_year' => $year]); ?></td>
+                                <td class="num done"><?php echo $linked($donePart, ['enroll_status' => 'Completed', 'course_mode' => 'Part', 'academic_year' => $year]); ?></td>
+                                <td class="num done done-sum"><?php echo $linked($doneTotal, ['enroll_status' => 'Completed', 'academic_year' => $year]); ?></td>
+                                <td class="num all split"><?php echo $linked($ftTotal + $ptTotal + $doneTotal, ['academic_year' => $year]); ?></td>
                             </tr>
                         <?php endforeach; ?>
                     </tbody>
                 </table>
             </div>
+            <?php if ($chartYears !== []): ?>
+                <div class="dd-chart-box" style="height: 320px; padding: 0.85rem 1rem 1rem;">
+                    <canvas id="ddYearChart" aria-label="Students by academic year"></canvas>
+                </div>
+            <?php endif; ?>
         <?php endif; ?>
     </section>
 
     <section class="dd-panel">
         <div class="dd-panel-head">
             <div>
-                <h2>By department</h2>
-                <p>Following and internship, full time and part time. Completed is for reference.</p>
+                <h2>Course</h2>
+                <p>Table first, then the chart. Largest course at the top.</p>
             </div>
-            <a class="dd-open" href="<?php echo $h($stuUrl(['enroll_status' => 'Following'])); ?>">Open following</a>
         </div>
-        <?php if ($departments === []): ?>
-            <p class="dd-empty">No department counts found.</p>
+        <?php if ($chartCourses === []): ?>
+            <p class="dd-empty">No course figures found.</p>
         <?php else: ?>
             <div class="table-responsive">
-                <table>
+                <table class="dd-sheet">
                     <thead>
                         <tr>
-                            <th>Department</th>
-                            <th class="num col-follow">Following full</th>
-                            <th class="num col-follow">Following part</th>
-                            <th class="num col-intern">Internship full</th>
-                            <th class="num col-intern">Internship part</th>
-                            <th class="num col-done">Completed</th>
+                            <th>Course</th>
+                            <th class="ft-h">Full time</th>
+                            <th class="pt-h">Part time</th>
+                            <th class="done-h">Completed</th>
+                            <th class="all-h">Total</th>
                         </tr>
                     </thead>
                     <tbody>
-                        <?php foreach ($departments as $dept): ?>
-                            <?php $deptId = $dept['department_id']; ?>
+                        <?php foreach ($chartCourses as $course): ?>
+                            <?php
+                            $courseId = (string) ($course['course_id'] ?? '');
+                            $courseFull = (int) $course['full'];
+                            $coursePart = (int) $course['part'];
+                            $courseDone = (int) $course['completed'];
+                            $courseLink = $courseId !== '' ? ['course_id' => $courseId] : [];
+                            ?>
                             <tr>
-                                <td><?php echo $h($dept['department']); ?></td>
-                                <td class="num"><?php echo $linked($dept['following_full'], ['enroll_status' => 'Following', 'course_mode' => 'Full', 'department_id' => $deptId]); ?></td>
-                                <td class="num"><?php echo $linked($dept['following_part'], ['enroll_status' => 'Following', 'course_mode' => 'Part', 'department_id' => $deptId]); ?></td>
-                                <td class="num"><?php echo $linked($dept['internship_full'], ['enroll_status' => 'Internship', 'course_mode' => 'Full', 'department_id' => $deptId]); ?></td>
-                                <td class="num"><?php echo $linked($dept['internship_part'], ['enroll_status' => 'Internship', 'course_mode' => 'Part', 'department_id' => $deptId]); ?></td>
-                                <td class="num"><?php echo $linked($dept['completed_total'], ['enroll_status' => 'Completed', 'department_id' => $deptId]); ?></td>
+                                <td><?php echo $h($course['label']); ?></td>
+                                <td class="num ft"><?php echo $linked($courseFull, $courseLink + ['course_mode' => 'Full']); ?></td>
+                                <td class="num pt"><?php echo $linked($coursePart, $courseLink + ['course_mode' => 'Part']); ?></td>
+                                <td class="num done"><?php echo $linked($courseDone, $courseLink + ['enroll_status' => 'Completed']); ?></td>
+                                <td class="num all"><?php echo $linked($courseFull + $coursePart + $courseDone, $courseLink); ?></td>
                             </tr>
                         <?php endforeach; ?>
                     </tbody>
                 </table>
+            </div>
+            <div class="dd-chart-box" style="height: <?php echo max(280, count($chartCourses) * 34 + 56); ?>px; padding: 0.85rem 1rem 1rem;">
+                <canvas id="ddCourseChart" aria-label="Students by course"></canvas>
             </div>
         <?php endif; ?>
     </section>
@@ -534,3 +653,134 @@ foreach ($yearWiseStudents ?? [] as $yr) {
         </section>
     </div>
 </div>
+<?php if ($chartYears !== [] || $chartCourses !== []): ?>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+(function () {
+    var years = <?php echo json_encode($chartYears, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
+    var courses = <?php echo json_encode($chartCourses, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
+    var colors = { full: '#1565C0', part: '#EF6C00', completed: '#6A1B9A' };
+    function fmt(n) { return Number(n || 0).toLocaleString(); }
+    function series(rows, key, label, color) {
+        return {
+            label: label,
+            data: rows.map(function (row) { return row[key]; }),
+            backgroundColor: color,
+            borderWidth: 0,
+            maxBarThickness: 36,
+            stack: 'students'
+        };
+    }
+    function datasets(rows) {
+        return [
+            series(rows, 'full', 'Full time', colors.full),
+            series(rows, 'part', 'Part time', colors.part),
+            series(rows, 'completed', 'Completed', colors.completed)
+        ];
+    }
+    var totalsPlugin = {
+        id: 'ddTotals',
+        afterDatasetsDraw: function (chart) {
+            var horizontal = chart.options.indexAxis === 'y';
+            var ctx = chart.ctx;
+            chart.data.labels.forEach(function (_, index) {
+                var sum = 0;
+                var edge = null;
+                chart.data.datasets.forEach(function (ds, di) {
+                    var value = Number(ds.data[index]) || 0;
+                    if (value <= 0) return;
+                    var meta = chart.getDatasetMeta(di);
+                    if (meta.hidden) return;
+                    sum += value;
+                    edge = meta.data[index];
+                });
+                if (!edge || sum <= 0) return;
+                ctx.save();
+                ctx.fillStyle = '#1a2b3c';
+                ctx.font = '600 12px Segoe UI, sans-serif';
+                ctx.textBaseline = 'middle';
+                if (horizontal) {
+                    ctx.textAlign = 'left';
+                    ctx.fillText(fmt(sum), edge.x + 8, edge.y);
+                } else {
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'bottom';
+                    ctx.fillText(fmt(sum), edge.x, edge.y - 6);
+                }
+                ctx.restore();
+            });
+        }
+    };
+    var tooltip = {
+        backgroundColor: '#001f3f',
+        titleColor: '#fff',
+        bodyColor: '#fff',
+        padding: 10,
+        cornerRadius: 8,
+        filter: function (item) { return Number(item.raw) > 0; },
+        callbacks: {
+            label: function (item) { return '  ' + item.dataset.label + '   ' + fmt(item.raw); },
+            footer: function (items) {
+                var total = 0;
+                items.forEach(function (item) { total += Number(item.raw) || 0; });
+                return 'Total   ' + fmt(total);
+            }
+        }
+    };
+    var legend = {
+        position: 'top',
+        align: 'start',
+        labels: { boxWidth: 12, boxHeight: 12, borderRadius: 3, useBorderRadius: true, color: '#1a2b3c', padding: 16, font: { size: 12, weight: '600' } }
+    };
+    var yearEl = document.getElementById('ddYearChart');
+    if (yearEl && years.length) {
+        new Chart(yearEl, {
+            type: 'bar',
+            plugins: [totalsPlugin],
+            data: { labels: years.map(function (row) { return row.label; }), datasets: datasets(years) },
+            options: {
+                maintainAspectRatio: false,
+                layout: { padding: { top: 18 } },
+                interaction: { mode: 'index', intersect: false },
+                plugins: { legend: legend, tooltip: tooltip },
+                scales: {
+                    x: { stacked: true, grid: { display: false }, ticks: { color: '#1a2b3c', font: { size: 12, weight: '600' } } },
+                    y: { stacked: true, beginAtZero: true, border: { display: false }, grid: { color: '#e8eef6' }, ticks: { precision: 0, color: '#5f6f82', callback: function (v) { return fmt(v); } } }
+                }
+            }
+        });
+    }
+    var courseEl = document.getElementById('ddCourseChart');
+    if (courseEl && courses.length) {
+        new Chart(courseEl, {
+            type: 'bar',
+            plugins: [totalsPlugin],
+            data: { labels: courses.map(function (row) { return row.label; }), datasets: datasets(courses) },
+            options: {
+                indexAxis: 'y',
+                maintainAspectRatio: false,
+                layout: { padding: { right: 48 } },
+                interaction: { mode: 'index', intersect: false },
+                plugins: { legend: legend, tooltip: tooltip },
+                scales: {
+                    x: { stacked: true, beginAtZero: true, border: { display: false }, grid: { color: '#e8eef6' }, ticks: { precision: 0, color: '#5f6f82', callback: function (v) { return fmt(v); } } },
+                    y: {
+                        stacked: true,
+                        grid: { display: false },
+                        ticks: {
+                            autoSkip: false,
+                            color: '#1a2b3c',
+                            font: { size: 12 },
+                            callback: function (value) {
+                                var label = this.getLabelForValue(value);
+                                return label.length > 36 ? label.slice(0, 34) + '…' : label;
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    }
+})();
+</script>
+<?php endif; ?>

@@ -1,6 +1,6 @@
 <?php
 /**
- * Student month calendar: fingerprint (In–Out > 7h = Present) + manual staff marks.
+ * Student month calendar: fingerprint In 7:00–9:00 and Out 15:30–17:00 = Present, plus manual staff marks.
  */
 declare(strict_types=1);
 
@@ -78,7 +78,7 @@ final class StudentAttendanceCalendarHelper
                 'status' => $isPresent ? 'present' : 'absent',
                 'raw_status' => $rawStatus,
                 'label' => $isPresent
-                    ? 'Present (>7h)'
+                    ? 'Present'
                     : (string) (($class['label'] ?? '') !== '' ? $class['label'] : 'Absent'),
                 'time_in' => (string) ($class['time_in'] ?? ''),
                 'time_out' => (string) ($class['time_out'] ?? ''),
@@ -118,13 +118,21 @@ final class StudentAttendanceCalendarHelper
                 'label' => '',
             ];
 
+            $finger = $fingerDays[$date] ?? null;
+            if (is_array($finger) && !$isWeekend) {
+                // Keep device in/out even when a manual mark sets the day status.
+                // Weekend punches are not shown or counted.
+                $cell['time_in'] = (string) ($finger['time_in'] ?? '');
+                $cell['time_out'] = (string) ($finger['time_out'] ?? '');
+                $cell['duration_seconds'] = (int) ($finger['duration_seconds'] ?? 0);
+            }
+
             if ($isWeekend) {
                 $cell['status'] = 'weekend';
                 $cell['label'] = 'Weekend';
             } else {
                 $manualRaw = $manualRecords[$date] ?? null;
                 $hasManual = ($manualRaw !== null && $manualRaw !== '');
-                $finger = $fingerDays[$date] ?? null;
 
                 if ($hasManual) {
                     $manualStatus = (int) $manualRaw;
@@ -142,16 +150,17 @@ final class StudentAttendanceCalendarHelper
                         $cell['label'] = 'Absent (manual)';
                     }
                 } elseif (is_array($finger)) {
-                    // 7-hour rule: Present only when In→Out duration > 7 hours
+                    // Present only when In is 7:00–9:00 and Out is 15:30–17:00.
                     $fingerStatus = (string) ($finger['status'] ?? 'absent');
                     $rawStatus = (string) ($finger['raw_status'] ?? $fingerStatus);
-                    $cell['time_in'] = (string) ($finger['time_in'] ?? '');
-                    $cell['time_out'] = (string) ($finger['time_out'] ?? '');
-                    $cell['duration_seconds'] = (int) ($finger['duration_seconds'] ?? 0);
                     $cell['source'] = 'finger';
                     if ($fingerStatus === 'present') {
                         $cell['status'] = 'present';
-                        $cell['label'] = 'Present (>7h)';
+                        $cell['label'] = 'Present';
+                    } elseif ($date === $today && ($rawStatus === 'incomplete' || trim((string) ($finger['label'] ?? '')) === 'Incomplete punch')) {
+                        // Morning punch is open until the student clocks out. Do not call today Absent yet.
+                        $cell['status'] = 'ongoing';
+                        $cell['label'] = 'Waiting for end';
                     } else {
                         $cell['status'] = 'absent';
                         $rawLabel = trim((string) ($finger['label'] ?? ''));
@@ -243,6 +252,9 @@ final class StudentAttendanceCalendarHelper
                 continue;
             }
             $status = $day['status'] ?? null;
+            if ($status === 'ongoing') {
+                continue;
+            }
             if ($status === 'holiday') {
                 $holidayDays++;
                 continue;

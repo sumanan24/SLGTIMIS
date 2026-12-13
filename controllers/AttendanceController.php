@@ -129,7 +129,7 @@ class AttendanceController extends Controller {
         }
 
         // Fingerprint auto-suggest for unmarked weekdays (up to today):
-        // finger OK (In–Out duration > 7 hours) → Present; otherwise Absent.
+        // finger OK (In 7:00–9:00 and Out 15:30–17:00) → Present; otherwise Absent.
         // Saved marks and holidays are never overwritten.
         $fingerMap = [];
         $fingerSuggested = [];

@@ -590,8 +590,8 @@ class AttendanceModel extends Model {
 
     /**
      * Finger (biometric device) attendance per student per day.
-     * Present ('P') when first–last punch duration is more than 7 hours;
-     * other punches = late / incomplete ('L'); no punches = no entry.
+     * Present ('P') when In is 7:00–9:00 and Out is 15:30–17:00;
+     * a punch in only one window = incomplete ('L'); no window punch = no entry.
      *
      * @param array $studentIds
      * @return array<string, array<string, string>> [student_id => [Y-m-d => 'P'|'L']]

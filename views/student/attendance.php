@@ -139,65 +139,154 @@ $nextMonth = $nextMonth ?? date('Y-m', strtotime('+1 month'));
 
 .sa-cell {
     min-width: 0;
-    min-height: 4.6rem;
+    min-height: 4.5rem;
     border-right: 1px solid #eef2f7;
     border-bottom: 1px solid #eef2f7;
-    padding: .28rem .18rem .35rem;
+    padding: .32rem .12rem .4rem;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: .12rem;
+    justify-content: flex-start;
+    gap: .18rem;
 }
+.sa-cell.today { box-shadow: inset 0 0 0 2px var(--sa-blue); }
 .sa-cell.empty { background: #fff; }
 .sa-cell.weekend { background: #f8fafc; }
-.sa-cell.present-finger { background: #ecfdf5; }
-.sa-cell.present-manual { background: #e0f2fe; }
+.sa-cell.present-finger,
+.sa-cell.present-manual { background: #ecfdf5; }
+.sa-cell.ongoing { background: #fff4e5; }
 .sa-cell.absent-finger,
 .sa-cell.absent-manual { background: #fef2f2; }
 .sa-cell.holiday { background: #fffbeb; }
 
 .sa-num {
-    align-self: flex-start;
-    font-size: .72rem;
-    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.7rem;
+    height: 1.15rem;
+    font-variant-numeric: tabular-nums;
+    font-size: .78rem;
+    font-weight: 750;
     color: #0f172a;
     line-height: 1;
 }
 .sa-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.2rem;
+    height: 1.2rem;
     font-size: 1.05rem;
     line-height: 1;
 }
 .sa-icon.present { color: #198754; }
 .sa-icon.absent { color: #dc3545; }
 .sa-icon.holiday { color: #d97706; }
+.sa-icon.ongoing { color: #c2410c; }
 .sa-times {
     font-size: .58rem;
+    font-variant-numeric: tabular-nums;
     color: var(--sa-muted);
     text-align: center;
     line-height: 1.2;
     max-width: 100%;
     overflow-wrap: anywhere;
 }
-.sa-tag {
-    font-size: .55rem;
+.sa-punches {
+    display: none;
+    margin: 0;
+    padding: .15rem .85rem .35rem;
+    list-style: none;
+    border-top: 1px solid #eef2f7;
+}
+.sa-punches li {
+    display: grid;
+    grid-template-columns: 3.7rem minmax(0, 1fr) 5.5rem;
+    gap: .3rem .6rem;
+    align-items: center;
+    padding: .55rem .05rem;
+    border-bottom: 1px solid #eef2f6;
+}
+.sa-punches li:last-child { border-bottom: 0; }
+.sa-punches .when {
+    display: grid;
+    grid-template-columns: 1.85rem 1.45rem;
+    align-items: baseline;
+    column-gap: .15rem;
+}
+.sa-punches .wd {
+    font-size: .66rem;
     font-weight: 700;
+    letter-spacing: .03em;
     text-transform: uppercase;
-    letter-spacing: .02em;
-    color: #475569;
-    background: rgba(15, 23, 42, .07);
-    border-radius: 999px;
-    padding: .08rem .3rem;
-    max-width: 100%;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    color: var(--sa-muted);
 }
-.sa-weeknote {
-    font-size: .55rem;
-    color: #94a3b8;
+.sa-punches .dn {
+    font-variant-numeric: tabular-nums;
+    font-size: .95rem;
+    font-weight: 800;
+    text-align: right;
+    line-height: 1;
+    color: #0f172a;
+}
+.sa-punches .io {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: .25rem .4rem;
+    align-items: baseline;
+    min-width: 0;
+}
+.sa-punches .punch {
+    display: grid;
+    grid-template-columns: 1.45rem minmax(2.55rem, 1fr);
+    align-items: baseline;
+    column-gap: .15rem;
+}
+.sa-punches .punch em {
+    font-style: normal;
+    font-size: .62rem;
+    font-weight: 750;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: var(--sa-muted);
+}
+.sa-punches .punch b {
+    font-variant-numeric: tabular-nums;
+    font-size: .86rem;
+    font-weight: 750;
+    letter-spacing: 0;
+}
+.sa-punches .io.manual {
+    display: flex;
+    align-items: center;
+    font-size: .78rem;
+    font-weight: 750;
+    color: #0369a1;
+}
+.sa-manual {
+    font-size: .58rem;
+    font-weight: 750;
+    color: #0369a1;
     text-align: center;
+    line-height: 1.1;
 }
-
+.sa-punches .tag {
+    justify-self: stretch;
+    text-align: center;
+    font-size: .64rem;
+    font-weight: 750;
+    letter-spacing: .03em;
+    text-transform: uppercase;
+    padding: .2rem .35rem;
+    border-radius: 999px;
+    background: #eef0f3;
+    color: #5f6b76;
+}
+.sa-punches .tag.present { background: #d1fae5; color: #047857; }
+.sa-punches .tag.absent { background: #fee2e2; color: #b91c1c; }
+.sa-punches .tag.ongoing { background: #ffedd5; color: #c2410c; }
+.sa-punches .tag.holiday { background: #fef3c7; color: #92400e; }
 .sa-legend {
     background: #fff;
     border: 1px solid var(--sa-line);
@@ -243,9 +332,9 @@ $nextMonth = $nextMonth ?? date('Y-m', strtotime('+1 month'));
         align-items: center;
     }
     .sa-nav { width: auto; }
-    .sa-cell { min-height: 5.4rem; padding: .4rem .3rem; }
-    .sa-num { font-size: .82rem; }
-    .sa-icon { font-size: 1.2rem; }
+    .sa-cell { min-height: 5.2rem; padding: .4rem .2rem .45rem; }
+    .sa-num { font-size: .86rem; }
+    .sa-icon { font-size: 1.15rem; width: 1.3rem; height: 1.3rem; }
     .sa-times { font-size: .62rem; }
     .sa-legend-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
@@ -259,29 +348,30 @@ $nextMonth = $nextMonth ?? date('Y-m', strtotime('+1 month'));
     .sa-cal-head h2 { font-size: .98rem; }
     .sa-wd { font-size: .58rem; padding: .35rem 0; }
     .sa-cell {
-        min-height: 3.55rem;
-        padding: .2rem .08rem .25rem;
-        gap: .08rem;
+        min-height: 3.35rem;
+        padding: .28rem .06rem .32rem;
+        gap: .12rem;
     }
-    .sa-num { font-size: .65rem; }
-    .sa-icon { font-size: .9rem; }
+    .sa-num { font-size: .72rem; height: 1rem; }
+    .sa-icon { font-size: .95rem; width: 1.05rem; height: 1.05rem; }
     .sa-times,
-    .sa-weeknote { display: none; }
-    .sa-tag {
-        font-size: 0;
-        letter-spacing: 0;
-        padding: .12rem;
-        width: 1rem;
-        height: 1rem;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        border-radius: 50%;
-    }
-    .sa-tag i { font-size: .55rem; margin: 0; }
+    .sa-manual { display: none; }
+    .sa-punches { display: block; }
     .sa-legend { padding: .75rem .8rem; }
     .sa-top .btn { width: 100%; }
     .sa-top { align-items: stretch; }
+}
+
+@media (max-width: 359.98px) {
+    .sa-punches { padding-left: .7rem; padding-right: .7rem; }
+    .sa-punches li {
+        grid-template-columns: 3.5rem minmax(0, 1fr);
+        grid-template-areas: "when tag" "io io";
+        row-gap: .28rem;
+    }
+    .sa-punches .when { grid-area: when; }
+    .sa-punches .io { grid-area: io; }
+    .sa-punches .tag { grid-area: tag; justify-self: end; width: auto; min-width: 4.6rem; }
 }
 
 @media (min-width: 1100px) {
@@ -334,7 +424,19 @@ $nextMonth = $nextMonth ?? date('Y-m', strtotime('+1 month'));
                 <div class="sa-wd" title="<?php echo $e(['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][$i]); ?>"><?php echo $e($wd); ?></div>
             <?php endforeach; ?>
 
-            <?php foreach ($calendarData as $week): ?>
+            <?php
+            $punchRows = [];
+            $clock = static function (string $value): string {
+                $value = trim($value);
+                if ($value === '') {
+                    return '';
+                }
+                if (preg_match('/^(\d{1,2}:\d{2})/', $value, $match)) {
+                    return $match[1];
+                }
+                return $value;
+            };
+            foreach ($calendarData as $week): ?>
                 <?php foreach ($week as $dayData): ?>
                     <?php
                     $day = $dayData['day'] ?? null;
@@ -346,6 +448,7 @@ $nextMonth = $nextMonth ?? date('Y-m', strtotime('+1 month'));
                     $timeOut = trim((string) ($dayData['time_out'] ?? ''));
                     $label = trim((string) ($dayData['label'] ?? ''));
 
+                    $todayYmd = date('Y-m-d');
                     $cellClass = 'empty';
                     $icon = '';
                     $iconClass = '';
@@ -362,6 +465,11 @@ $nextMonth = $nextMonth ?? date('Y-m', strtotime('+1 month'));
                         $icon = 'fa-check-circle';
                         $iconClass = 'present';
                         $statusText = $source === 'manual' ? 'Present (manual)' : 'Present (finger)';
+                    } elseif ($status === 'ongoing') {
+                        $cellClass = 'ongoing';
+                        $icon = 'fa-hourglass-half';
+                        $iconClass = 'ongoing';
+                        $statusText = 'Waiting for end';
                     } elseif ($status === 'absent') {
                         $cellClass = $source === 'manual' ? 'absent-manual' : 'absent-finger';
                         $icon = 'fa-times-circle';
@@ -381,32 +489,77 @@ $nextMonth = $nextMonth ?? date('Y-m', strtotime('+1 month'));
                     if ($statusText !== '') {
                         $titleParts[] = $statusText;
                     }
-                    if ($timeIn !== '' || $timeOut !== '') {
-                        $titleParts[] = 'In ' . ($timeIn !== '' ? $timeIn : '—') . ' / Out ' . ($timeOut !== '' ? $timeOut : '—');
+                    $inShort = $clock($timeIn);
+                    $outShort = $clock($timeOut);
+                    $manualOnly = $day !== null && !$isWeekend && $source === 'manual' && $inShort === '' && $outShort === '' && in_array($status, ['present', 'absent', 'holiday'], true);
+                    if (!$isWeekend && ($inShort !== '' || $outShort !== '')) {
+                        $titleParts[] = 'In ' . ($inShort !== '' ? $inShort : '—') . ' / Out ' . ($outShort !== '' ? $outShort : '—');
+                    } elseif ($manualOnly) {
+                        $titleParts[] = 'Manual marking';
                     }
                     $title = implode(' · ', $titleParts);
+                    if ($date === $todayYmd) {
+                        $cellClass .= ' today';
+                    }
+                    if ($day !== null && !$isWeekend && ($inShort !== '' || $outShort !== '' || $manualOnly)) {
+                        $tag = '';
+                        $tagClass = '';
+                        if ($status === 'present') {
+                            $tag = 'Present';
+                            $tagClass = 'present';
+                        } elseif ($status === 'ongoing') {
+                            $tag = 'Waiting';
+                            $tagClass = 'ongoing';
+                        } elseif ($status === 'absent') {
+                            $tag = 'Absent';
+                            $tagClass = 'absent';
+                        } elseif ($status === 'holiday') {
+                            $tag = 'Holiday';
+                            $tagClass = 'holiday';
+                        }
+                        $punchRows[] = [
+                            'weekday' => date('D', strtotime((string) $date)),
+                            'day' => (int) $day,
+                            'in' => $inShort,
+                            'out' => $outShort,
+                            'manual' => $manualOnly,
+                            'tag' => $tag,
+                            'tagClass' => $tagClass,
+                        ];
+                    }
                     ?>
                     <div class="sa-cell <?php echo $e($cellClass); ?>" title="<?php echo $e($title); ?>">
                         <?php if ($day !== null): ?>
                             <div class="sa-num"><?php echo (int) $day; ?></div>
-                            <?php if ($icon !== ''): ?>
-                                <div class="sa-icon <?php echo $e($iconClass); ?>"><i class="fas <?php echo $e($icon); ?>" aria-hidden="true"></i></div>
-                            <?php endif; ?>
-                            <?php if ($isWeekend): ?>
-                                <div class="sa-weeknote">Off</div>
-                            <?php elseif ($timeIn !== '' || $timeOut !== ''): ?>
-                                <div class="sa-times"><?php echo $e(($timeIn !== '' ? $timeIn : '—') . '–' . ($timeOut !== '' ? $timeOut : '—')); ?></div>
-                            <?php endif; ?>
-                            <?php if ($source === 'finger'): ?>
-                                <span class="sa-tag" title="Fingerprint"><i class="fas fa-fingerprint" aria-hidden="true"></i><span class="d-none d-md-inline"> Finger</span></span>
-                            <?php elseif ($source === 'manual'): ?>
-                                <span class="sa-tag" title="Manual"><i class="fas fa-pen" aria-hidden="true"></i><span class="d-none d-md-inline"> Manual</span></span>
+                            <div class="sa-icon <?php echo $e($iconClass); ?>"><?php if ($icon !== ''): ?><i class="fas <?php echo $e($icon); ?>" aria-hidden="true"></i><?php endif; ?></div>
+                            <?php if (!$isWeekend && ($inShort !== '' || $outShort !== '')): ?>
+                                <div class="sa-times"><?php echo $e(($inShort !== '' ? $inShort : '—') . '–' . ($outShort !== '' ? $outShort : '—')); ?></div>
+                            <?php elseif ($manualOnly): ?>
+                                <div class="sa-manual">Manual</div>
                             <?php endif; ?>
                         <?php endif; ?>
                     </div>
                 <?php endforeach; ?>
             <?php endforeach; ?>
         </div>
+        <?php if ($punchRows !== []): ?>
+            <ol class="sa-punches" aria-label="In and out times this month">
+                <?php foreach ($punchRows as $row): ?>
+                    <li>
+                        <span class="when"><span class="wd"><?php echo $e($row['weekday']); ?></span><span class="dn"><?php echo (int) $row['day']; ?></span></span>
+                        <?php if (!empty($row['manual'])): ?>
+                            <span class="io manual">Manual marking</span>
+                        <?php else: ?>
+                        <span class="io">
+                            <span class="punch"><em>In</em><b><?php echo $e($row['in'] !== '' ? $row['in'] : '—'); ?></b></span>
+                            <span class="punch"><em>Out</em><b><?php echo $e($row['out'] !== '' ? $row['out'] : '—'); ?></b></span>
+                        </span>
+                        <?php endif; ?>
+                        <?php if ($row['tag'] !== ''): ?><span class="tag <?php echo $e($row['tagClass']); ?>"><?php echo $e($row['tag']); ?></span><?php endif; ?>
+                    </li>
+                <?php endforeach; ?>
+            </ol>
+        <?php endif; ?>
     </div>
 
     <div class="sa-legend">
@@ -414,19 +567,23 @@ $nextMonth = $nextMonth ?? date('Y-m', strtotime('+1 month'));
         <div class="sa-legend-grid">
             <div class="sa-legend-item">
                 <i class="fas fa-check-circle text-success" aria-hidden="true"></i>
-                <div><strong>Present</strong><span>Finger &gt;7h or manual</span></div>
+                <div><strong>Present</strong><span>Marked present</span></div>
             </div>
             <div class="sa-legend-item">
                 <i class="fas fa-times-circle text-danger" aria-hidden="true"></i>
-                <div><strong>Absent</strong><span>Under 7h / incomplete / manual</span></div>
+                <div><strong>Absent</strong><span>Marked absent</span></div>
             </div>
             <div class="sa-legend-item">
-                <i class="fas fa-fingerprint text-secondary" aria-hidden="true"></i>
-                <div><strong>Finger</strong><span>Device punch</span></div>
+                <i class="fas fa-hourglass-half" style="color:#c2410c;" aria-hidden="true"></i>
+                <div><strong>Waiting for end</strong><span>Morning finger, day still open</span></div>
             </div>
             <div class="sa-legend-item">
-                <i class="fas fa-pen text-primary" aria-hidden="true"></i>
-                <div><strong>Manual</strong><span>Staff override</span></div>
+                <i class="fas fa-star" style="color:#d97706;" aria-hidden="true"></i>
+                <div><strong>Holiday</strong><span>Not counted</span></div>
+            </div>
+            <div class="sa-legend-item">
+                <i class="fas fa-circle" style="color:#0369a1;font-size:.7rem;" aria-hidden="true"></i>
+                <div><strong>Manual marking</strong><span>No fingerprint, changed by staff</span></div>
             </div>
         </div>
     </div>

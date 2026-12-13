@@ -1836,7 +1836,9 @@ class StudentDeviceAttendanceModel extends Model {
     }
 
     /**
-     * Split ordered punch times: first = In, last = Out, middle = Others.
+     * In is the earliest punch from 7:00 to 9:00.
+     * Out is the latest punch from 15:30 to 17:00.
+     * Punches outside those windows are kept as others.
      *
      * @param list<string> $times
      * @return array{in: string, out: string, others: string, others_list: list<string>, punch_count: int}
@@ -1844,16 +1846,9 @@ class StudentDeviceAttendanceModel extends Model {
     public static function splitDayTimes(array $times): array {
         $parts = [];
         foreach ($times as $t) {
-            $t = trim((string) $t);
+            $t = self::normalizeTime($t);
             if ($t === '') {
                 continue;
-            }
-            // Normalize to HH:MM:SS display (trim fractional if any)
-            if (preg_match('/^(\d{1,2}:\d{2}(?::\d{2})?)/', $t, $m)) {
-                $t = $m[1];
-                if (substr_count($t, ':') === 1) {
-                    $t .= ':00';
-                }
             }
             $parts[] = $t;
         }
@@ -1863,19 +1858,28 @@ class StudentDeviceAttendanceModel extends Model {
         if ($n === 0) {
             return ['in' => '', 'out' => '', 'others' => '', 'others_list' => [], 'punch_count' => 0];
         }
-        if ($n === 1) {
-            return [
-                'in' => $parts[0],
-                'out' => '',
-                'others' => '',
-                'others_list' => [],
-                'punch_count' => 1,
-            ];
+
+        $in = '';
+        $out = '';
+        $othersList = [];
+        foreach ($parts as $t) {
+            if ($in === '' && self::clockInWindow($t, self::IN_WINDOW_FROM, self::IN_WINDOW_TO)) {
+                $in = $t;
+                continue;
+            }
+            if (self::clockInWindow($t, self::OUT_WINDOW_FROM, self::OUT_WINDOW_TO)) {
+                if ($out !== '') {
+                    $othersList[] = $out;
+                }
+                $out = $t;
+                continue;
+            }
+            $othersList[] = $t;
         }
-        $othersList = array_slice($parts, 1, $n - 2);
+
         return [
-            'in' => $parts[0],
-            'out' => $parts[$n - 1],
+            'in' => $in,
+            'out' => $out,
             'others' => implode(', ', $othersList),
             'others_list' => $othersList,
             'punch_count' => $n,
@@ -2091,17 +2095,23 @@ class StudentDeviceAttendanceModel extends Model {
     }
 
     /**
-     * Present when day's first punch (In) to last punch (Out) is more than 7 hours.
-     * Legacy cutoff constants kept for older report labels only.
+     * In window 07:00–09:00. Out window 15:30–17:00. Both inclusive.
+     * Present when one punch falls in each window.
      */
+    public const IN_WINDOW_FROM = '07:00:00';
+    public const IN_WINDOW_TO = '09:00:00';
+    public const OUT_WINDOW_FROM = '15:30:00';
+    public const OUT_WINDOW_TO = '17:00:00';
+    /** @deprecated Duration rule replaced by the in/out windows. */
     public const PRESENT_MIN_HOURS = 7;
+    /** @deprecated Duration rule replaced by the in/out windows. */
     public const PRESENT_MIN_SECONDS = 7 * 3600;
-    public const PRESENT_IN_CUTOFF = '08:40:00';
-    public const PRESENT_OUT_CUTOFF = '16:00:00';
+    public const PRESENT_IN_CUTOFF = '09:00:00';
+    public const PRESENT_OUT_CUTOFF = '17:00:00';
 
     /**
      * Classify a day's punches.
-     * Present = In and Out both exist and (Out − In) > 7 hours.
+     * Present = an In punch from 7:00 to 9:00 and an Out punch from 15:30 to 17:00.
      *
      * @return array{status:string,label:string,time_in:string,time_out:string,time_others:string,duration_seconds?:int}
      */
@@ -2109,6 +2119,13 @@ class StudentDeviceAttendanceModel extends Model {
         $in = self::normalizeTime($timeIn);
         $out = self::normalizeTime($timeOut);
         $others = trim($timeOthers);
+
+        if ($in !== '' && !self::clockInWindow($in, self::IN_WINDOW_FROM, self::IN_WINDOW_TO)) {
+            $in = '';
+        }
+        if ($out !== '' && !self::clockInWindow($out, self::OUT_WINDOW_FROM, self::OUT_WINDOW_TO)) {
+            $out = '';
+        }
 
         if ($in === '' && $out === '') {
             return [
@@ -2126,12 +2143,9 @@ class StudentDeviceAttendanceModel extends Model {
             $durationSeconds = self::secondsBetweenTimes($in, $out);
         }
 
-        if ($in !== '' && $out !== '' && $durationSeconds > self::PRESENT_MIN_SECONDS) {
+        if ($in !== '' && $out !== '') {
             $status = 'present';
             $label = 'Present';
-        } elseif ($in !== '' && $out !== '') {
-            $status = 'late';
-            $label = 'Under 7 hours';
         } else {
             $status = 'incomplete';
             $label = 'Incomplete punch';
@@ -2145,6 +2159,11 @@ class StudentDeviceAttendanceModel extends Model {
             'time_others' => $others,
             'duration_seconds' => $durationSeconds,
         ];
+    }
+
+    /** Inclusive HH:MM:SS window. Times must already be zero-padded. */
+    private static function clockInWindow(string $time, string $from, string $to): bool {
+        return $time !== '' && $time >= $from && $time <= $to;
     }
 
     /** Seconds from HH:MM:SS to HH:MM:SS (same calendar day). Negative/invalid → 0. */
@@ -2165,7 +2184,8 @@ class StudentDeviceAttendanceModel extends Model {
         if ($time === '' || $time === '—') {
             return '';
         }
-        if (preg_match('/^\d{1,2}:\d{2}(:\d{2})?$/', $time)) {
+        if (preg_match('/^(\d{1,2}:\d{2}(?::\d{2})?)/', $time, $match)) {
+            $time = $match[1];
             $parts = explode(':', $time);
             $h = str_pad((string) ((int) $parts[0]), 2, '0', STR_PAD_LEFT);
             $m = str_pad((string) ((int) ($parts[1] ?? 0)), 2, '0', STR_PAD_LEFT);

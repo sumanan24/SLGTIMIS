@@ -63,8 +63,8 @@ $userRole = strtoupper(trim((string) ($userRole ?? '')));
 $roleLabel = $userRole !== '' ? $userRole : ($canManageDevice ? 'ADM' : 'VIEW');
 $pageTitle = 'Attendance';
 $pageSubtitle = $firstLastOn
-    ? 'Check-in is the first punch. Check-out is the last punch. Other punches stay saved and are hidden.'
-    : 'One row per student per day. In is the first punch. Out is the last punch.';
+    ? 'In is a punch from 7:00 to 9:00. Out is a punch from 3:30 to 5:00. Other punches stay saved and are hidden.'
+    : 'One row per student per day. In is a punch from 7:00 to 9:00. Out is a punch from 3:30 to 5:00.';
 $exportQs = $filterParams ? '?' . http_build_query($filterParams) : '';
 ?>
 <div class="student-device-page sd-fullpage">

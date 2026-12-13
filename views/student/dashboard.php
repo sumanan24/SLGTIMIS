@@ -576,11 +576,15 @@ if ($canAccessForms) {
     width: 100%;
 }
 .sd-cal-hd {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 1.35rem;
     text-align: center;
-    font-size: .68rem;
+    font-size: .66rem;
     font-weight: 700;
+    letter-spacing: .04em;
     color: var(--sd-muted);
-    padding-bottom: .2rem;
     text-transform: uppercase;
 }
 .attendance-calendar-day {
@@ -591,32 +595,144 @@ if ($canAccessForms) {
     align-items: center;
     justify-content: center;
     gap: .05rem;
-    border-radius: 7px;
+    border-radius: 10px;
     font-weight: 600;
     font-size: clamp(.62rem, 2.2vw, .8rem);
     min-height: 0;
-    padding: .15rem .1rem;
-    line-height: 1.1;
+    padding: 0;
+    line-height: 1;
 }
 .sd-cal-rich .attendance-calendar-day {
     aspect-ratio: auto;
-    min-height: 2.6rem;
-}
-.sd-day-num {
-    display: inline-flex;
-    align-items: center;
+    min-height: 4.6rem;
+    justify-content: flex-start;
+    padding: .4rem .15rem .3rem;
     gap: .12rem;
 }
-.sd-day-times {
-    display: block;
-    font-size: .52rem;
-    font-weight: 600;
-    opacity: .85;
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+.sd-day-num {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.7rem;
+    height: 1.35rem;
+    margin: 0 auto;
+    font-variant-numeric: tabular-nums;
+    font-size: .84rem;
+    font-weight: 750;
+    line-height: 1;
+    letter-spacing: 0;
 }
+.sd-punch {
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: .2rem;
+    width: 100%;
+    line-height: 1.05;
+}
+.sd-punch em {
+    font-style: normal;
+    font-size: .58rem;
+    font-weight: 750;
+    letter-spacing: .03em;
+    text-transform: uppercase;
+    opacity: .72;
+}
+.sd-punch b {
+    font-size: .72rem;
+    font-weight: 750;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0;
+}
+.sd-agenda {
+    display: none;
+    margin: .9rem 0 0;
+    padding: 0;
+    list-style: none;
+}
+.sd-agenda li {
+    display: grid;
+    grid-template-columns: 3.7rem minmax(0, 1fr) 5.5rem;
+    gap: .35rem .65rem;
+    align-items: center;
+    padding: .62rem .05rem;
+    border-bottom: 1px solid #eef2f6;
+}
+.sd-agenda li:last-child { border-bottom: 0; }
+.sd-agenda .when {
+    display: grid;
+    grid-template-columns: 1.85rem 1.45rem;
+    align-items: baseline;
+    column-gap: .15rem;
+    color: var(--sd-ink, #1a2b3c);
+}
+.sd-agenda .when .wd {
+    font-size: .66rem;
+    font-weight: 700;
+    letter-spacing: .03em;
+    text-transform: uppercase;
+    color: var(--sd-muted);
+}
+.sd-agenda .when .dn {
+    font-variant-numeric: tabular-nums;
+    font-size: .95rem;
+    font-weight: 800;
+    text-align: right;
+    line-height: 1;
+}
+.sd-agenda .io {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: .25rem .45rem;
+    align-items: baseline;
+    min-width: 0;
+}
+.sd-agenda .io .punch {
+    display: grid;
+    grid-template-columns: 1.45rem minmax(2.55rem, 1fr);
+    align-items: baseline;
+    column-gap: .15rem;
+}
+.sd-agenda .io em {
+    font-style: normal;
+    font-size: .62rem;
+    font-weight: 750;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: var(--sd-muted);
+}
+.sd-agenda .io b {
+    font-variant-numeric: tabular-nums;
+    font-size: .86rem;
+    font-weight: 750;
+    letter-spacing: 0;
+    text-align: left;
+}
+.sd-agenda .io.manual {
+    display: flex;
+    align-items: center;
+    grid-template-columns: none;
+    font-size: .78rem;
+    font-weight: 750;
+    color: #0369a1;
+}
+.sd-agenda .tag {
+    justify-self: stretch;
+    text-align: center;
+    font-size: .64rem;
+    font-weight: 750;
+    letter-spacing: .03em;
+    text-transform: uppercase;
+    padding: .2rem .35rem;
+    border-radius: 999px;
+    background: #eef0f3;
+    color: #5f6b76;
+}
+.sd-agenda .tag.present { background: #d1fae5; color: #047857; }
+.sd-agenda .tag.manual { background: #e0f2fe; color: #0369a1; }
+.sd-agenda .tag.absent { background: #fee2e2; color: #b91c1c; }
+.sd-agenda .tag.holiday { background: #fef3c7; color: #92400e; }
+.sd-agenda .tag.ongoing { background: #ffedd5; color: #c2410c; }
 .sd-att-rule {
     margin: 0;
     font-size: .78rem;
@@ -627,10 +743,11 @@ if ($canAccessForms) {
 .attendance-present-finger { background: #ecfdf5; color: #047857; }
 .attendance-present-manual { background: #e0f2fe; color: #0369a1; }
 .attendance-absent { background: #f8d7da; color: #721c24; }
+.attendance-ongoing { background: #fff4e5; color: #c2410c; }
 .attendance-holiday { background: #fff3cd; color: #856404; }
 .attendance-empty { background: #eef0f3; color: #6c757d; }
 .attendance-weekend { background: #f8f9fa; color: #b6bdc4; }
-.attendance-today { outline: 2px solid var(--sd-blue); outline-offset: 1px; }
+.attendance-today { box-shadow: inset 0 0 0 2px var(--sd-blue); }
 .sd-sync-bar {
     display: none;
     margin: .85rem 0 0;
@@ -807,8 +924,19 @@ if ($canAccessForms) {
     }
 
     .sd-pay .a { width: 6.5rem; font-size: .78rem; }
-    .sd-cal { gap: 3px; }
+    .sd-cal { gap: 6px; }
     .sd-cal .attendance-calendar-day i { display: none; }
+    .sd-cal-rich .attendance-calendar-day {
+        aspect-ratio: 1;
+        min-height: 0;
+        justify-content: center;
+        align-items: center;
+        padding: 0;
+        border-radius: 10px;
+    }
+    .sd-day-num { font-size: .86rem; }
+    .sd-cal-rich .sd-punch { display: none; }
+    .sd-agenda { display: block; }
     .attendance-calendar-day { border-radius: 6px; }
     .sd-legend {
         gap: .4rem .7rem;
@@ -818,7 +946,7 @@ if ($canAccessForms) {
 }
 
 /* Very small phones */
-@media (max-width: 399.98px) {
+@media (max-width: 359.98px) {
     .sd-hero { padding: .85rem; }
     .sd-photo { width: 52px; height: 52px; }
     .sd-kpi .ic { display: none; }
@@ -826,6 +954,14 @@ if ($canAccessForms) {
     .sd-dock a { padding: .5rem .55rem; min-height: 50px; }
     .sd-dock span.t { font-size: .72rem; }
     .sd-pay .a { width: 5.75rem; }
+    .sd-agenda li {
+        grid-template-columns: 3.5rem minmax(0, 1fr);
+        grid-template-areas: "when tag" "io io";
+        row-gap: .28rem;
+    }
+    .sd-agenda .when { grid-area: when; }
+    .sd-agenda .io { grid-area: io; }
+    .sd-agenda .tag { grid-area: tag; justify-self: end; width: auto; min-width: 4.6rem; }
 }
 </style>
 
@@ -957,7 +1093,7 @@ if ($canAccessForms) {
                     </div>
                 </div>
                 <div class="sd-card-b">
-                    <p class="sd-att-rule mb-2">Fingerprint: <strong>Present</strong> if In→Out &gt; 7 hours · otherwise <strong>Absent</strong>. Manual marks override.</p>
+                    <p class="sd-att-rule mb-2">Fingerprint marks <strong>Present</strong> or <strong>Absent</strong>. Manual marks override.</p>
                     <?php
                     $firstDay = strtotime($currentMonth . '-01');
                     $daysInMonth = (int) date('t', $firstDay);
@@ -971,6 +1107,17 @@ if ($canAccessForms) {
                             <div class="sd-cal-hd"><span class="d-none d-sm-inline"><?php echo $day; ?></span><span class="d-sm-none"><?php echo $weekDays[$i]; ?></span></div>
                         <?php endforeach; ?>
                         <?php
+                        $agendaDays = [];
+                        $clock = static function (string $value): string {
+                            $value = trim($value);
+                            if ($value === '') {
+                                return '';
+                            }
+                            if (preg_match('/^(\d{1,2}:\d{2})/', $value, $match)) {
+                                return $match[1];
+                            }
+                            return $value;
+                        };
                         for ($i = 0; $i < $firstDayOfWeek; $i++) {
                             echo '<div class="attendance-calendar-day attendance-pad"></div>';
                         }
@@ -980,26 +1127,38 @@ if ($canAccessForms) {
                             $status = is_array($cell) ? ($cell['status'] ?? null) : null;
                             $source = is_array($cell) ? (string) ($cell['source'] ?? '') : '';
                             $label = is_array($cell) ? (string) ($cell['label'] ?? '') : '';
-                            $timeIn = is_array($cell) ? trim((string) ($cell['time_in'] ?? '')) : '';
-                            $timeOut = is_array($cell) ? trim((string) ($cell['time_out'] ?? '')) : '';
-                            $durSec = is_array($cell) ? (int) ($cell['duration_seconds'] ?? 0) : 0;
+                            $timeIn = $clock(is_array($cell) ? (string) ($cell['time_in'] ?? '') : '');
+                            $timeOut = $clock(is_array($cell) ? (string) ($cell['time_out'] ?? '') : '');
 
                             $class = 'attendance-empty';
-                            $icon = '';
+                            $tag = '';
+                            $tagClass = '';
                             if ($status === 'weekend') {
                                 $class = 'attendance-weekend';
                             } elseif ($status === 'present') {
                                 $class = $source === 'manual' ? 'attendance-present-manual' : 'attendance-present-finger';
-                                $icon = '<i class="fas fa-check"></i>';
+                                $tag = 'Present';
+                                $tagClass = 'present';
+                            } elseif ($status === 'ongoing') {
+                                $class = 'attendance-ongoing';
+                                $tag = 'Waiting';
+                                $tagClass = 'ongoing';
                             } elseif ($status === 'absent') {
                                 $class = 'attendance-absent';
-                                $icon = '<i class="fas fa-times"></i>';
+                                $tag = 'Absent';
+                                $tagClass = 'absent';
                             } elseif ($status === 'holiday') {
                                 $class = 'attendance-holiday';
-                                $icon = '<i class="fas fa-star"></i>';
+                                $tag = 'Holiday';
+                                $tagClass = 'holiday';
                             }
                             if ($date === $todayYmd) {
                                 $class .= ' attendance-today';
+                            }
+                            $manualOnly = $source === 'manual' && $status !== 'weekend' && $timeIn === '' && $timeOut === '' && in_array($status, ['present', 'absent', 'holiday'], true);
+                            $hasTimes = $status !== 'weekend' && ($timeIn !== '' || $timeOut !== '');
+                            if ($hasTimes) {
+                                $class .= ' has-times';
                             }
                             $titleBits = [date('l, F j, Y', strtotime($date))];
                             if ($label !== '') {
@@ -1007,22 +1166,53 @@ if ($canAccessForms) {
                             }
                             if ($timeIn !== '' || $timeOut !== '') {
                                 $titleBits[] = 'In ' . ($timeIn !== '' ? $timeIn : '—') . ' / Out ' . ($timeOut !== '' ? $timeOut : '—');
+                            } elseif ($manualOnly) {
+                                $titleBits[] = 'Manual marking';
                             }
-                            if ($durSec > 0) {
-                                $titleBits[] = sprintf('%dh %02dm', intdiv($durSec, 3600), intdiv($durSec % 3600, 60));
+                            $inner = '<span class="sd-day-num">' . $day . '</span>';
+                            if ($hasTimes) {
+                                $inner .= '<span class="sd-punch"><em>In</em><b>' . $e($timeIn !== '' ? $timeIn : '—') . '</b></span>';
+                                $inner .= '<span class="sd-punch"><em>Out</em><b>' . $e($timeOut !== '' ? $timeOut : '—') . '</b></span>';
                             }
-                            $inner = '<span class="sd-day-num">' . $icon . $day . '</span>';
-                            if ($status !== 'weekend' && ($timeIn !== '' || $timeOut !== '')) {
-                                $inner .= '<span class="sd-day-times">' . $e(($timeIn !== '' ? $timeIn : '—') . '–' . ($timeOut !== '' ? $timeOut : '—')) . '</span>';
+                            if ($tag !== '' || $hasTimes || $manualOnly) {
+                                $agendaDays[] = [
+                                    'date' => $date,
+                                    'weekday' => date('D', strtotime($date)),
+                                    'day' => $day,
+                                    'in' => $timeIn,
+                                    'out' => $timeOut,
+                                    'manual' => $manualOnly,
+                                    'tag' => $tag,
+                                    'tagClass' => $tagClass,
+                                ];
                             }
                             echo '<div class="attendance-calendar-day ' . $class . '" title="' . $e(implode(' · ', $titleBits)) . '">' . $inner . '</div>';
                         }
                         ?>
                     </div>
+                    <?php if ($agendaDays !== []): ?>
+                    <ol class="sd-agenda" aria-label="In and out times this month">
+                        <?php foreach ($agendaDays as $row): ?>
+                        <li>
+                            <span class="when"><span class="wd"><?php echo $e($row['weekday']); ?></span><span class="dn"><?php echo (int) $row['day']; ?></span></span>
+                            <?php if (!empty($row['manual'])): ?>
+                                <span class="io manual">Manual marking</span>
+                            <?php else: ?>
+                            <span class="io">
+                                <span class="punch"><em>In</em><b><?php echo $e($row['in'] !== '' ? $row['in'] : '—'); ?></b></span>
+                                <span class="punch"><em>Out</em><b><?php echo $e($row['out'] !== '' ? $row['out'] : '—'); ?></b></span>
+                            </span>
+                            <?php endif; ?>
+                            <?php if ($row['tag'] !== ''): ?><span class="tag <?php echo $e($row['tagClass']); ?>"><?php echo $e($row['tag']); ?></span><?php endif; ?>
+                        </li>
+                        <?php endforeach; ?>
+                    </ol>
+                    <?php endif; ?>
                     <div class="sd-legend">
-                        <span><span class="sw attendance-present-finger"></span>Present (&gt;7h)</span>
-                        <span><span class="sw attendance-present-manual"></span>Present (manual)</span>
-                        <span><span class="sw attendance-absent"></span>Absent (&lt;7h / incomplete)</span>
+                        <span><span class="sw attendance-present-finger"></span>Present</span>
+                        <span><span class="sw attendance-present-manual"></span>Manual marking</span>
+                        <span><span class="sw attendance-absent"></span>Absent</span>
+                        <span><span class="sw attendance-ongoing"></span>Waiting for end</span>
                         <span><span class="sw attendance-holiday"></span>Holiday</span>
                         <span><span class="sw attendance-empty"></span>No record</span>
                         <span><span class="sw attendance-weekend" style="border:1px solid #e3e6ea;"></span>Weekend</span>
