@@ -33,6 +33,20 @@ $linked = function ($count, array $extra) use ($n, $h, $stuUrl) {
     }
     return '<a class="dd-link-num" href="' . $h($stuUrl($extra)) . '">' . $text . '</a>';
 };
+$quiet = function ($count, array $extra) use ($n, $h, $stuUrl) {
+    $count = (int) $count;
+    if ($count < 1) {
+        return '<span class="dd-zero">–</span>';
+    }
+    return '<a class="dd-quiet" href="' . $h($stuUrl($extra)) . '">' . $n($count) . '</a>';
+};
+$figure = function ($count) use ($n) {
+    $count = (int) $count;
+    if ($count < 1) {
+        return '<span class="dd-zero">–</span>';
+    }
+    return '<span class="dd-fig">' . $n($count) . '</span>';
+};
 $yearRows = [];
 foreach ($yearWiseStudents ?? [] as $yr) {
     $active = (int) ($yr['following'] ?? 0) + (int) ($yr['internship'] ?? 0) + (int) ($yr['completed'] ?? 0);
@@ -320,7 +334,18 @@ usort($chartCourses, static function ($a, $b) {
     .dd table.dd-sheet th,
     .dd table.dd-sheet td { text-align: center; padding: 0.7rem 0.55rem; }
     .dd table.dd-sheet th:first-child,
-    .dd table.dd-sheet td:first-child { text-align: left; padding-left: 1rem; }
+    .dd table.dd-sheet td:first-child {
+        text-align: left;
+        padding-left: 1rem;
+        width: 16rem;
+        min-width: 14.5rem;
+        max-width: 18rem;
+    }
+    .dd table.dd-sheet td.num {
+        text-align: center;
+        white-space: nowrap;
+        width: 4.15rem;
+    }
     .dd table.dd-sheet thead th {
         border-bottom: 0;
         font-size: 0.66rem;
@@ -391,6 +416,79 @@ usort($chartCourses, static function ($a, $b) {
         color: var(--muted);
         font-size: 0.875rem;
     }
+    .dd-year-label {
+        display: flex;
+        align-items: center;
+        gap: 0.55rem;
+        min-height: 1.7rem;
+    }
+    .dd-year-label strong {
+        white-space: nowrap;
+        font-size: 0.92rem;
+        letter-spacing: -0.01em;
+    }
+    .dd-arrow {
+        flex: 0 0 1.55rem;
+        width: 1.55rem;
+        height: 1.55rem;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid #c5d4e8;
+        border-radius: 999px;
+        background: #fff;
+        color: var(--navy);
+        cursor: pointer;
+        padding: 0;
+    }
+    .dd-arrow i { font-size: 0.68rem; transition: transform 0.15s ease; }
+    .dd-arrow:hover { background: var(--navy-soft); }
+    .dd-arrow[aria-expanded="true"] {
+        background: var(--navy);
+        border-color: var(--navy);
+        color: #fff;
+    }
+    .dd-arrow[aria-expanded="true"] i { transform: rotate(90deg); }
+    .dd-arrow:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
+    tr.dd-year-row.is-open td:first-child { box-shadow: inset 3px 0 0 var(--navy); }
+    tr.dd-dept-line td {
+        padding-top: 0.72rem;
+        padding-bottom: 0.28rem;
+        border-bottom-color: transparent;
+    }
+    tr.dd-dept-line td:first-child {
+        padding-left: 2.35rem;
+        color: var(--navy);
+        font-size: 0.72rem;
+        font-weight: 800;
+        letter-spacing: 0.03em;
+        background: #f7f9fc;
+    }
+    tr.dd-dept-line td.num { font-weight: 750; }
+    tr.dd-course-line td {
+        padding-top: 0.34rem;
+        padding-bottom: 0.34rem;
+        border-bottom-color: #f3f6fa;
+    }
+    tr.dd-course-line td:first-child {
+        padding-left: 3.15rem;
+        font-size: 0.84rem;
+        font-weight: 600;
+        line-height: 1.3;
+        color: #243447;
+        white-space: normal;
+        background: #fff;
+    }
+    tr.dd-course-line:hover td:first-child { background: #f8fbff; }
+    .dd a.dd-quiet,
+    .dd .dd-fig {
+        color: var(--navy);
+        font-weight: 650;
+        font-variant-numeric: tabular-nums;
+        text-decoration: none;
+    }
+    .dd a.dd-quiet:hover { text-decoration: underline; }
+    tr.dd-dept-line .dd-fig { font-weight: 800; }
 
     @media (max-width: 960px) {
         .dd-grid-2 { grid-template-columns: 1fr; }
@@ -478,7 +576,7 @@ usort($chartCourses, static function ($a, $b) {
         <div class="dd-panel-head">
             <div>
                 <h2>Academic year</h2>
-                <p>Table first, then the chart. Tap a number to open that list.</p>
+                <p>Click the arrow beside a year to see that year's courses. Tap a number to open that list.</p>
             </div>
         </div>
         <?php if ($yearRows === []): ?>
@@ -519,9 +617,69 @@ usort($chartCourses, static function ($a, $b) {
                             $doneFull = (int) ($yr['completed_full'] ?? 0);
                             $donePart = (int) ($yr['completed_part'] ?? 0);
                             $doneTotal = (int) ($yr['completed'] ?? ($doneFull + $donePart));
+                            $courseGroups = [];
+                            foreach ($yr['departments'] ?? [] as $dept) {
+                                $deptName = trim((string) ($dept['department_name'] ?? ''));
+                                if ($deptName === '') {
+                                    $deptName = 'Not recorded';
+                                }
+                                $courses = [];
+                                $sum = [
+                                    'ft_institute' => 0, 'ft_industrial' => 0,
+                                    'pt_institute' => 0, 'pt_industrial' => 0,
+                                    'done_full' => 0, 'done_part' => 0, 'done_total' => 0,
+                                ];
+                                foreach ($dept['courses'] ?? [] as $course) {
+                                    $courseName = trim((string) ($course['course_name'] ?? ''));
+                                    if ($courseName === '') {
+                                        $courseName = trim((string) ($course['course_id'] ?? 'Course'));
+                                    }
+                                    $cFtInstitute = (int) ($course['following_full'] ?? 0);
+                                    $cFtIndustrial = (int) ($course['internship_full'] ?? 0);
+                                    $cPtInstitute = (int) ($course['following_part'] ?? 0);
+                                    $cPtIndustrial = (int) ($course['internship_part'] ?? 0);
+                                    $cDoneFull = (int) ($course['completed_full'] ?? 0);
+                                    $cDonePart = (int) ($course['completed_part'] ?? 0);
+                                    $cDoneTotal = (int) ($course['completed'] ?? ($cDoneFull + $cDonePart));
+                                    if ($cFtInstitute + $cFtIndustrial + $cPtInstitute + $cPtIndustrial + $cDoneTotal < 1) {
+                                        continue;
+                                    }
+                                    $courses[] = [
+                                        'name' => $courseName,
+                                        'course_id' => trim((string) ($course['course_id'] ?? '')),
+                                        'ft_institute' => $cFtInstitute,
+                                        'ft_industrial' => $cFtIndustrial,
+                                        'pt_institute' => $cPtInstitute,
+                                        'pt_industrial' => $cPtIndustrial,
+                                        'done_full' => $cDoneFull,
+                                        'done_part' => $cDonePart,
+                                        'done_total' => $cDoneTotal,
+                                    ];
+                                    $sum['ft_institute'] += $cFtInstitute;
+                                    $sum['ft_industrial'] += $cFtIndustrial;
+                                    $sum['pt_institute'] += $cPtInstitute;
+                                    $sum['pt_industrial'] += $cPtIndustrial;
+                                    $sum['done_full'] += $cDoneFull;
+                                    $sum['done_part'] += $cDonePart;
+                                    $sum['done_total'] += $cDoneTotal;
+                                }
+                                if ($courses === []) {
+                                    continue;
+                                }
+                                $courseGroups[] = ['name' => $deptName, 'courses' => $courses, 'sum' => $sum];
+                            }
                             ?>
-                            <tr>
-                                <td><strong><?php echo $h($year); ?></strong></td>
+                            <tr class="dd-year-row">
+                                <td>
+                                    <div class="dd-year-label">
+                                        <?php if ($courseGroups !== []): ?>
+                                            <button type="button" class="dd-arrow" data-year="<?php echo $h($year); ?>" aria-expanded="false" aria-label="Show courses for <?php echo $h($year); ?>">
+                                                <i class="fas fa-chevron-right" aria-hidden="true"></i>
+                                            </button>
+                                        <?php endif; ?>
+                                        <strong><?php echo $h($year); ?></strong>
+                                    </div>
+                                </td>
                                 <td class="num ft"><?php echo $linked($ftInstitute, ['enroll_status' => 'Following', 'course_mode' => 'Full', 'academic_year' => $year]); ?></td>
                                 <td class="num ft"><?php echo $linked($ftIndustrial, ['enroll_status' => 'Internship', 'course_mode' => 'Full', 'academic_year' => $year]); ?></td>
                                 <td class="num ft ft-sum"><?php echo $linked($ftTotal, ['course_mode' => 'Full', 'academic_year' => $year]); ?></td>
@@ -533,6 +691,46 @@ usort($chartCourses, static function ($a, $b) {
                                 <td class="num done done-sum"><?php echo $linked($doneTotal, ['enroll_status' => 'Completed', 'academic_year' => $year]); ?></td>
                                 <td class="num all split"><?php echo $linked($ftTotal + $ptTotal + $doneTotal, ['academic_year' => $year]); ?></td>
                             </tr>
+                            <?php foreach ($courseGroups as $group): ?>
+                                <?php
+                                $g = $group['sum'];
+                                $gFt = $g['ft_institute'] + $g['ft_industrial'];
+                                $gPt = $g['pt_institute'] + $g['pt_industrial'];
+                                ?>
+                                <tr class="dd-year-detail dd-dept-line" data-year="<?php echo $h($year); ?>" hidden>
+                                    <td><?php echo $h($group['name']); ?></td>
+                                    <td class="num ft"><?php echo $figure($g['ft_institute']); ?></td>
+                                    <td class="num ft"><?php echo $figure($g['ft_industrial']); ?></td>
+                                    <td class="num ft ft-sum"><?php echo $figure($gFt); ?></td>
+                                    <td class="num pt split"><?php echo $figure($g['pt_institute']); ?></td>
+                                    <td class="num pt"><?php echo $figure($g['pt_industrial']); ?></td>
+                                    <td class="num pt pt-sum"><?php echo $figure($gPt); ?></td>
+                                    <td class="num done split"><?php echo $figure($g['done_full']); ?></td>
+                                    <td class="num done"><?php echo $figure($g['done_part']); ?></td>
+                                    <td class="num done done-sum"><?php echo $figure($g['done_total']); ?></td>
+                                    <td class="num all split"><?php echo $figure($gFt + $gPt + $g['done_total']); ?></td>
+                                </tr>
+                                <?php foreach ($group['courses'] as $line): ?>
+                                    <?php
+                                    $courseLink = $line['course_id'] !== '' ? ['course_id' => $line['course_id'], 'academic_year' => $year] : ['academic_year' => $year];
+                                    $lineFt = $line['ft_institute'] + $line['ft_industrial'];
+                                    $linePt = $line['pt_institute'] + $line['pt_industrial'];
+                                    ?>
+                                    <tr class="dd-year-detail dd-course-line" data-year="<?php echo $h($year); ?>" hidden>
+                                        <td><?php echo $h($line['name']); ?></td>
+                                        <td class="num ft"><?php echo $quiet($line['ft_institute'], $courseLink + ['enroll_status' => 'Following', 'course_mode' => 'Full']); ?></td>
+                                        <td class="num ft"><?php echo $quiet($line['ft_industrial'], $courseLink + ['enroll_status' => 'Internship', 'course_mode' => 'Full']); ?></td>
+                                        <td class="num ft ft-sum"><?php echo $quiet($lineFt, $courseLink + ['course_mode' => 'Full']); ?></td>
+                                        <td class="num pt split"><?php echo $quiet($line['pt_institute'], $courseLink + ['enroll_status' => 'Following', 'course_mode' => 'Part']); ?></td>
+                                        <td class="num pt"><?php echo $quiet($line['pt_industrial'], $courseLink + ['enroll_status' => 'Internship', 'course_mode' => 'Part']); ?></td>
+                                        <td class="num pt pt-sum"><?php echo $quiet($linePt, $courseLink + ['course_mode' => 'Part']); ?></td>
+                                        <td class="num done split"><?php echo $quiet($line['done_full'], $courseLink + ['enroll_status' => 'Completed', 'course_mode' => 'Full']); ?></td>
+                                        <td class="num done"><?php echo $quiet($line['done_part'], $courseLink + ['enroll_status' => 'Completed', 'course_mode' => 'Part']); ?></td>
+                                        <td class="num done done-sum"><?php echo $quiet($line['done_total'], $courseLink + ['enroll_status' => 'Completed']); ?></td>
+                                        <td class="num all split"><?php echo $quiet($lineFt + $linePt + $line['done_total'], $courseLink); ?></td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            <?php endforeach; ?>
                         <?php endforeach; ?>
                     </tbody>
                 </table>
@@ -793,3 +991,22 @@ usort($chartCourses, static function ($a, $b) {
 })();
 </script>
 <?php endif; ?>
+<script>
+(function () {
+    document.querySelectorAll('.dd-arrow').forEach(function (button) {
+        button.addEventListener('click', function () {
+            var year = button.getAttribute('data-year') || '';
+            var open = button.getAttribute('aria-expanded') === 'true';
+            button.setAttribute('aria-expanded', open ? 'false' : 'true');
+            button.setAttribute('aria-label', (open ? 'Show' : 'Hide') + ' courses for ' + year);
+            var yearRow = button.closest('tr');
+            if (yearRow) yearRow.classList.toggle('is-open', !open);
+            document.querySelectorAll('.dd-year-detail').forEach(function (row) {
+                if (row.getAttribute('data-year') === year) {
+                    row.hidden = open;
+                }
+            });
+        });
+    });
+})();
+</script>
