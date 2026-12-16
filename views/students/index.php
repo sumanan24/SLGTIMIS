@@ -13,6 +13,7 @@ $hasActiveFilters = !empty($filters['search']) || !empty($filters['status']) || 
     || !empty($filters['academic_year']) || !empty($filters['course_mode']) || !empty($filters['enroll_status']) || !empty($filters['group_id'])
     || !empty($filters['provinces']) || !empty($filters['conduct_accepted'])
     || !empty($filters['language']) || !empty($filters['registration_fee'])
+    || !empty($filters['allowance_eligible'])
     || !empty($filters['registered_from']) || !empty($filters['registered_to']);
 $smsQuery = http_build_query(array_filter([
     'academic_year' => $filters['academic_year'] ?? '',
@@ -32,6 +33,7 @@ $fingerprintQuery = http_build_query(array_filter([
     'group_id' => $filters['group_id'] ?? '',
     'language' => $filters['language'] ?? '',
     'registration_fee' => $filters['registration_fee'] ?? '',
+    'allowance_eligible' => $filters['allowance_eligible'] ?? '',
     'registered_from' => $filters['registered_from'] ?? '',
     'registered_to' => $filters['registered_to'] ?? '',
 ], 'strlen'));
@@ -347,7 +349,8 @@ $fingerprintQuery = http_build_query(array_filter([
                 <?php
                 $moreOpen = !empty($filters['search']) || !empty($filters['gender']) || !empty($filters['district'])
                     || !empty($filters['conduct_accepted']) || !empty($filters['language'])
-                    || !empty($filters['registration_fee']) || !empty($filters['registered_from'])
+                    || !empty($filters['registration_fee']) || !empty($filters['allowance_eligible'])
+                    || !empty($filters['registered_from'])
                     || !empty($filters['registered_to']) || !empty($filters['provinces'])
                     || ($canViewInactive && !empty($filters['status']) && $filters['status'] !== 'Active');
                 ?>
@@ -425,6 +428,14 @@ $fingerprintQuery = http_build_query(array_filter([
                             <option value="">All</option>
                             <option value="paid" <?php echo (($filters['registration_fee'] ?? '') === 'paid') ? 'selected' : ''; ?>>Paid</option>
                             <option value="unpaid" <?php echo (($filters['registration_fee'] ?? '') === 'unpaid') ? 'selected' : ''; ?>>Not paid</option>
+                        </select>
+                    </div>
+                    <div class="col-md-6 col-lg-3 stu-field">
+                        <label for="allowance_eligible" class="stu-label">Allowance eligibility</label>
+                        <select class="form-select" id="allowance_eligible" name="allowance_eligible">
+                            <option value="">All</option>
+                            <option value="eligible" <?php echo (($filters['allowance_eligible'] ?? '') === 'eligible') ? 'selected' : ''; ?>>Eligible</option>
+                            <option value="not_eligible" <?php echo (($filters['allowance_eligible'] ?? '') === 'not_eligible') ? 'selected' : ''; ?>>Not eligible</option>
                         </select>
                     </div>
                 </div>
@@ -652,6 +663,7 @@ $fingerprintQuery = http_build_query(array_filter([
                         if (!empty($filters['conduct_accepted'])) $params['conduct_accepted'] = $filters['conduct_accepted'];
                         if (!empty($filters['language'])) $params['language'] = $filters['language'];
                         if (!empty($filters['registration_fee'])) $params['registration_fee'] = $filters['registration_fee'];
+                        if (!empty($filters['allowance_eligible'])) $params['allowance_eligible'] = $filters['allowance_eligible'];
                         if (!empty($filters['registered_from'])) $params['registered_from'] = $filters['registered_from'];
                         if (!empty($filters['registered_to'])) $params['registered_to'] = $filters['registered_to'];
                         if (!empty($filters['provinces']) && is_array($filters['provinces'])) {
@@ -961,6 +973,14 @@ document.addEventListener('DOMContentLoaded', function() {
                                     <option value="">All</option>
                                     <option value="paid" <?php echo (($filters['registration_fee'] ?? '') === 'paid') ? 'selected' : ''; ?>>Paid</option>
                                     <option value="unpaid" <?php echo (($filters['registration_fee'] ?? '') === 'unpaid') ? 'selected' : ''; ?>>Not paid</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="export_allowance_eligible" class="form-label small fw-bold">Allowance eligibility</label>
+                                <select class="form-select form-select-sm" id="export_allowance_eligible" name="allowance_eligible">
+                                    <option value="">All</option>
+                                    <option value="eligible" <?php echo (($filters['allowance_eligible'] ?? '') === 'eligible') ? 'selected' : ''; ?>>Eligible</option>
+                                    <option value="not_eligible" <?php echo (($filters['allowance_eligible'] ?? '') === 'not_eligible') ? 'selected' : ''; ?>>Not eligible</option>
                                 </select>
                             </div>
                             <div class="col-md-6">

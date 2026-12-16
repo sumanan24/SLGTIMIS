@@ -761,6 +761,10 @@ class StudentController extends Controller {
         if (!in_array($registrationFee, ['paid', 'unpaid'], true)) {
             $registrationFee = '';
         }
+        $allowanceEligible = strtolower(trim((string) $this->get('allowance_eligible', '')));
+        if (!in_array($allowanceEligible, ['eligible', 'not_eligible'], true)) {
+            $allowanceEligible = '';
+        }
         $registeredFrom = $this->filterDate($this->get('registered_from', ''));
         $registeredTo = $this->filterDate($this->get('registered_to', ''));
         $enrollStatus = trim((string) $this->get('enroll_status', ''));
@@ -794,6 +798,7 @@ class StudentController extends Controller {
                 'conduct_accepted' => $conductAccepted,
                 'language' => $language,
                 'registration_fee' => $registrationFee,
+                'allowance_eligible' => $allowanceEligible,
                 'registered_from' => $registeredFrom,
                 'registered_to' => $registeredTo,
                 'enroll_status' => $enrollStatus,
@@ -814,6 +819,7 @@ class StudentController extends Controller {
                 'conduct_accepted' => $conductAccepted,
                 'language' => $language,
                 'registration_fee' => $registrationFee,
+                'allowance_eligible' => $allowanceEligible,
                 'registered_from' => $registeredFrom,
                 'registered_to' => $registeredTo,
                 'enroll_status' => $enrollStatus,
@@ -5390,6 +5396,7 @@ class StudentController extends Controller {
             'group_id' => $this->get('group_id', $this->post('group_id', '')),
             'language' => $this->get('language', $this->post('language', '')),
             'registration_fee' => $this->get('registration_fee', $this->post('registration_fee', '')),
+            'allowance_eligible' => $this->get('allowance_eligible', $this->post('allowance_eligible', '')),
             'registered_from' => $this->filterDate($this->get('registered_from', $this->post('registered_from', ''))),
             'registered_to' => $this->filterDate($this->get('registered_to', $this->post('registered_to', ''))),
             'current_enrollment' => true
@@ -5562,6 +5569,7 @@ class StudentController extends Controller {
             'enroll_status' => $this->get('enroll_status', $this->post('enroll_status', '')),
             'language' => $this->get('language', $this->post('language', '')),
             'registration_fee' => $this->get('registration_fee', $this->post('registration_fee', '')),
+            'allowance_eligible' => $this->get('allowance_eligible', $this->post('allowance_eligible', '')),
             'registered_from' => $this->filterDate($this->get('registered_from', $this->post('registered_from', ''))),
             'registered_to' => $this->filterDate($this->get('registered_to', $this->post('registered_to', ''))),
             'current_enrollment' => true,

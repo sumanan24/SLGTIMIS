@@ -146,6 +146,18 @@ class StudentModel extends Model {
         }
     }
 
+    /**
+     * Filter by student.allowance_eligible (1 = eligible).
+     */
+    private function appendAllowanceEligibilityFilter(array $filters, array &$conditions): void {
+        $value = strtolower(trim((string) ($filters['allowance_eligible'] ?? '')));
+        if (in_array($value, ['eligible', 'yes', '1'], true)) {
+            $conditions[] = "s.`allowance_eligible` = 1";
+        } elseif (in_array($value, ['not_eligible', 'ineligible', 'no', '0'], true)) {
+            $conditions[] = "(s.`allowance_eligible` IS NULL OR s.`allowance_eligible` = 0)";
+        }
+    }
+
     public function getStudents($page = 1, $perPage = 20, $filters = []) {
         // Ensure student_profile_img column exists
         $this->addStudentProfileImgColumnIfNotExists();
@@ -345,6 +357,7 @@ class StudentModel extends Model {
 
         $this->appendConductAcceptedFilter($filters, $conditions);
         $this->appendRegistrationFeeFilter($filters, $conditions);
+        $this->appendAllowanceEligibilityFilter($filters, $conditions);
         $this->appendRegistrationDateFilter($filters, $conditions, $params, $types);
         
         if (!empty($conditions)) {
@@ -638,6 +651,7 @@ class StudentModel extends Model {
 
         $this->appendConductAcceptedFilter($filters, $conditions);
         $this->appendRegistrationFeeFilter($filters, $conditions);
+        $this->appendAllowanceEligibilityFilter($filters, $conditions);
         $this->appendRegistrationDateFilter($filters, $conditions, $params, $types);
         
         // Add WHERE clause with all conditions
