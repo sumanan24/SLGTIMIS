@@ -1454,6 +1454,13 @@ class StudentDeviceAttendanceController extends Controller {
             return;
         }
 
+        // Browser refresh must not keep the previous face JPEGs or a cached HTML snapshot.
+        header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+        header('Pragma: no-cache');
+        header('Expires: 0');
+        $this->purgeMachineFaceCacheFiles(null);
+        clearstatcache(true);
+
         $cards = $model->listMachineUsersForEnroll(
             $search,
             300,
@@ -2191,6 +2198,9 @@ class StudentDeviceAttendanceController extends Controller {
             readfile($cacheFile);
             exit;
         }
+        if ($refresh && is_file($cacheFile)) {
+            @unlink($cacheFile);
+        }
 
         try {
             $hik = $this->studentHikvision();
@@ -2203,7 +2213,12 @@ class StudentDeviceAttendanceController extends Controller {
             }
             $this->cacheMachineFaceJpeg($employeeNo, $photo['jpeg']);
             header('Content-Type: image/jpeg');
-            header('Cache-Control: private, max-age=120');
+            if ($refresh) {
+                header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+                header('Pragma: no-cache');
+            } else {
+                header('Cache-Control: private, max-age=120');
+            }
             echo $photo['jpeg'];
             exit;
         } catch (Throwable $e) {

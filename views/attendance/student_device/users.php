@@ -41,6 +41,7 @@ $queryParams = array_filter([
     'course_mode' => $courseMode,
 ], static fn ($v) => $v !== null && $v !== '');
 $postBase = $usersAction . ($queryParams !== [] ? ('?' . http_build_query($queryParams)) : '');
+$faceCacheBust = (string) time();
 
 $filterHiddens = static function () use ($e, $departmentId, $courseId, $academicYear, $courseMode): void {
     if ($departmentId !== '') {
@@ -221,7 +222,7 @@ ob_start();
                 $hasFace = !empty($card['has_face']) || (int) ($card['face_count'] ?? 0) > 0;
                 $facePhotoBase = (string) ($urls['face_photo'] ?? '');
                 $machineFaceUrl = ($hasFace && $facePhotoBase !== '' && $eno !== '')
-                    ? ($facePhotoBase . '?employee_no=' . rawurlencode($eno))
+                    ? ($facePhotoBase . '?employee_no=' . rawurlencode($eno) . '&refresh=1&v=' . rawurlencode($faceCacheBust))
                     : '';
                 $hiddenCommon = static function () use ($e, $search, $eno, $displayName, $sid, $filterHiddens): void {
                     echo '<input type="hidden" name="q" value="' . $e($search) . '">';
