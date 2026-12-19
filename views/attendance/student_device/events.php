@@ -6,6 +6,10 @@ declare(strict_types=1);
 /** @var int $total */
 /** @var int $pageNum */
 /** @var int $perPage */
+/** @var array $departments */
+/** @var array $courses */
+/** @var array $academicYears */
+/** @var bool $isHodScoped */
 
 $e = static function ($v): string {
     return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
@@ -18,6 +22,13 @@ $totalPages = max(1, (int) ceil($total / $perPage));
 $rows = $rows ?? [];
 $filters = $filters ?? [];
 
+$departments = $departments ?? [];
+$courses = $courses ?? [];
+$academicYears = $academicYears ?? [];
+$isHodScoped = !empty($isHodScoped);
+$departmentId = (string) ($filters['department_id'] ?? '');
+$courseId = (string) ($filters['course_id'] ?? '');
+$academicYear = (string) ($filters['academic_year'] ?? '');
 $firstLastOn = !empty($filters['first_last']);
 $filterParams = array_filter([
     'person_id' => $filters['person_id'] ?? null,
@@ -25,10 +36,19 @@ $filterParams = array_filter([
     'date' => $filters['date'] ?? null,
     'date_from' => $filters['date_from'] ?? null,
     'date_to' => $filters['date_to'] ?? null,
+    'time_from' => $filters['time_from'] ?? null,
+    'time_to' => $filters['time_to'] ?? null,
+    'department_id' => $departmentId !== '' ? $departmentId : null,
+    'course_id' => $courseId !== '' ? $courseId : null,
+    'academic_year' => $academicYear !== '' ? $academicYear : null,
     'first_last' => $firstLastOn ? '1' : null,
 ], static function ($v) {
     return $v !== null && $v !== '';
 });
+$clearHref = $urls['events'];
+if ($isHodScoped && $departmentId !== '') {
+    $clearHref .= '?department_id=' . rawurlencode($departmentId);
+}
 $toggleParams = $filterParams;
 if ($firstLastOn) {
     unset($toggleParams['first_last']);
@@ -37,6 +57,11 @@ if ($firstLastOn) {
 }
 $firstLastHref = $urls['events'] . ($toggleParams !== [] ? '?' . http_build_query($toggleParams) : '');
 $hasFilters = $filterParams !== [];
+if ($isHodScoped) {
+    $visibleFilters = $filterParams;
+    unset($visibleFilters['department_id']);
+    $hasFilters = $visibleFilters !== [];
+}
 $queryBase = $urls['events'];
 if ($filterParams !== []) {
     $queryBase .= '?' . http_build_query($filterParams);
@@ -163,11 +188,11 @@ $exportQs = $filterParams ? '?' . http_build_query($filterParams) : '';
             </div>
         </div>
 
-        <form method="get" action="<?php echo $e($urls['events']); ?>" class="sd-toolbar card sd-card">
+        <form method="get" action="<?php echo $e($urls['events']); ?>" class="sd-toolbar card sd-card" id="sdEventsFilterForm">
             <div class="card-header fw-semibold d-flex align-items-center justify-content-between gap-2">
                 <span><i class="fas fa-filter me-2 text-primary"></i>Filter</span>
                 <?php if ($hasFilters): ?>
-                    <a href="<?php echo $e($urls['events']); ?>" class="btn btn-sm btn-outline-secondary">Clear</a>
+                    <a href="<?php echo $e($clearHref); ?>" class="btn btn-sm btn-outline-secondary">Clear</a>
                 <?php endif; ?>
             </div>
             <div class="card-body">
@@ -187,19 +212,69 @@ $exportQs = $filterParams ? '?' . http_build_query($filterParams) : '';
                                value="<?php echo $e($filters['student_name'] ?? ''); ?>" autocomplete="off">
                     </div>
                     <div class="sd-field">
+                        <label class="form-label" for="sdDept">Department</label>
+                        <select id="sdDept" name="department_id" class="form-select" <?php echo $isHodScoped ? 'disabled' : ''; ?>>
+                            <?php if (!$isHodScoped): ?>
+                                <option value="">All</option>
+                            <?php endif; ?>
+                            <?php foreach ($departments as $d): ?>
+                                <option value="<?php echo $e($d['department_id'] ?? ''); ?>"
+                                    <?php echo $departmentId === (string) ($d['department_id'] ?? '') ? 'selected' : ''; ?>>
+                                    <?php echo $e($d['department_name'] ?? $d['department_id'] ?? ''); ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                        <?php if ($isHodScoped): ?>
+                            <input type="hidden" name="department_id" value="<?php echo $e($departmentId); ?>">
+                        <?php endif; ?>
+                    </div>
+                    <div class="sd-field">
+                        <label class="form-label" for="sdCourse">Course</label>
+                        <select id="sdCourse" name="course_id" class="form-select" <?php echo $departmentId === '' ? 'disabled' : ''; ?>>
+                            <option value="">All</option>
+                            <?php foreach ($courses as $c): ?>
+                                <option value="<?php echo $e($c['course_id'] ?? ''); ?>"
+                                    <?php echo $courseId === (string) ($c['course_id'] ?? '') ? 'selected' : ''; ?>>
+                                    <?php echo $e($c['course_name'] ?? $c['course_id'] ?? ''); ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="sd-field">
+                        <label class="form-label" for="sdYear">Academic year</label>
+                        <select id="sdYear" name="academic_year" class="form-select">
+                            <option value="">All</option>
+                            <?php foreach ($academicYears as $y): ?>
+                                <option value="<?php echo $e($y); ?>" <?php echo $academicYear === (string) $y ? 'selected' : ''; ?>>
+                                    <?php echo $e($y); ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="sd-field">
                         <label class="form-label" for="sdDate">Date</label>
                         <input type="date" id="sdDate" name="date" class="form-control"
                                value="<?php echo $e($filters['date'] ?? ''); ?>">
                     </div>
                     <div class="sd-field">
-                        <label class="form-label" for="sdDateFrom">From</label>
+                        <label class="form-label" for="sdDateFrom">Date from</label>
                         <input type="date" id="sdDateFrom" name="date_from" class="form-control"
                                value="<?php echo $e($filters['date_from'] ?? ''); ?>">
                     </div>
                     <div class="sd-field">
-                        <label class="form-label" for="sdDateTo">To</label>
+                        <label class="form-label" for="sdDateTo">Date to</label>
                         <input type="date" id="sdDateTo" name="date_to" class="form-control"
                                value="<?php echo $e($filters['date_to'] ?? ''); ?>">
+                    </div>
+                    <div class="sd-field">
+                        <label class="form-label" for="sdTimeFrom">Time from</label>
+                        <input type="time" id="sdTimeFrom" name="time_from" class="form-control"
+                               value="<?php echo $e($filters['time_from'] ?? ''); ?>">
+                    </div>
+                    <div class="sd-field">
+                        <label class="form-label" for="sdTimeTo">Time to</label>
+                        <input type="time" id="sdTimeTo" name="time_to" class="form-control"
+                               value="<?php echo $e($filters['time_to'] ?? ''); ?>">
                     </div>
                     <div class="sd-field sd-field-actions">
                         <label class="form-label d-none d-lg-block invisible">Apply</label>
@@ -207,7 +282,7 @@ $exportQs = $filterParams ? '?' . http_build_query($filterParams) : '';
                             <button type="submit" class="btn btn-primary">
                                 <i class="fas fa-search me-1"></i>Apply
                             </button>
-                            <a href="<?php echo $e($urls['events']); ?>" class="btn btn-outline-secondary">Reset</a>
+                            <a href="<?php echo $e($clearHref); ?>" class="btn btn-outline-secondary">Reset</a>
                         </div>
                     </div>
                 </div>
@@ -633,5 +708,15 @@ $rangeSyncUrl = (string) ($rangeSyncUrl ?? ($urls['range_sync_chunk'] ?? ''));
             runQuickSync();
         }
     }
+})();
+(function () {
+    var form = document.getElementById('sdEventsFilterForm');
+    var dept = document.getElementById('sdDept');
+    var course = document.getElementById('sdCourse');
+    if (!form || !dept) return;
+    dept.addEventListener('change', function () {
+        if (course) course.value = '';
+        form.submit();
+    });
 })();
 </script>

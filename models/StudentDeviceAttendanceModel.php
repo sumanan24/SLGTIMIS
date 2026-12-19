@@ -1897,12 +1897,12 @@ class StudentDeviceAttendanceModel extends Model {
         $perPage = max(1, min(200, $perPage));
         $offset = ($page - 1) * $perPage;
 
-        $where = ["`student_id` <> ''"];
+        $where = ["a.`student_id` <> ''"];
         $types = '';
         $params = [];
 
         if (!empty($filters['person_id'])) {
-            $where[] = '(`person_id` LIKE ? OR `employee_no` LIKE ? OR `student_id` LIKE ?)';
+            $where[] = '(a.`person_id` LIKE ? OR a.`employee_no` LIKE ? OR a.`student_id` LIKE ?)';
             $types .= 'sss';
             $like = '%' . $filters['person_id'] . '%';
             $params[] = $like;
@@ -1910,41 +1910,80 @@ class StudentDeviceAttendanceModel extends Model {
             $params[] = $like;
         }
         if (!empty($filters['student_id'])) {
-            $where[] = '`student_id` LIKE ?';
+            $where[] = 'a.`student_id` LIKE ?';
             $types .= 's';
             $params[] = '%' . $filters['student_id'] . '%';
         }
         if (!empty($filters['employee_no'])) {
-            $where[] = '`employee_no` LIKE ?';
+            $where[] = 'a.`employee_no` LIKE ?';
             $types .= 's';
             $params[] = '%' . $filters['employee_no'] . '%';
         }
         if (!empty($filters['student_name'])) {
-            $where[] = '`student_name` LIKE ?';
+            $where[] = 'a.`student_name` LIKE ?';
             $types .= 's';
             $params[] = '%' . $filters['student_name'] . '%';
         }
         if (!empty($filters['date_from'])) {
-            $where[] = '`attendance_date` >= ?';
+            $where[] = 'a.`attendance_date` >= ?';
             $types .= 's';
             $params[] = $filters['date_from'];
         }
         if (!empty($filters['date_to'])) {
-            $where[] = '`attendance_date` <= ?';
+            $where[] = 'a.`attendance_date` <= ?';
             $types .= 's';
             $params[] = $filters['date_to'];
         }
         if (!empty($filters['date'])) {
-            $where[] = '`attendance_date` = ?';
+            $where[] = 'a.`attendance_date` = ?';
             $types .= 's';
             $params[] = $filters['date'];
+        }
+        if (!empty($filters['time_from'])) {
+            $where[] = 'a.`attendance_time` >= ?';
+            $types .= 's';
+            $params[] = $this->clockFilterBound((string) $filters['time_from'], false);
+        }
+        if (!empty($filters['time_to'])) {
+            $where[] = 'a.`attendance_time` <= ?';
+            $types .= 's';
+            $params[] = $this->clockFilterBound((string) $filters['time_to'], true);
+        }
+
+        $departmentId = trim((string) ($filters['department_id'] ?? ''));
+        $courseId = trim((string) ($filters['course_id'] ?? ''));
+        $academicYear = trim((string) ($filters['academic_year'] ?? ''));
+        if ($departmentId !== '' || $courseId !== '' || $academicYear !== '') {
+            $enrollSql = "EXISTS (
+                SELECT 1
+                FROM `student_enroll` se
+                INNER JOIN `course` c ON c.`course_id` = se.`course_id`
+                WHERE se.`student_id` = a.`student_id`
+                  AND UPPER(TRIM(se.`student_enroll_status`)) = 'FOLLOWING'";
+            if ($departmentId !== '') {
+                $enrollSql .= ' AND c.`department_id` = ?';
+                $types .= 's';
+                $params[] = $departmentId;
+            }
+            if ($courseId !== '') {
+                $enrollSql .= ' AND se.`course_id` = ?';
+                $types .= 's';
+                $params[] = $courseId;
+            }
+            if ($academicYear !== '') {
+                $enrollSql .= ' AND se.`academic_year` = ?';
+                $types .= 's';
+                $params[] = $academicYear;
+            }
+            $enrollSql .= ')';
+            $where[] = $enrollSql;
         }
 
         $whereSql = implode(' AND ', $where);
 
         $countSql = "SELECT COUNT(*) AS c FROM (
-            SELECT 1 FROM `{$this->table}` WHERE {$whereSql}
-            GROUP BY `student_id`, `attendance_date`
+            SELECT 1 FROM `{$this->table}` a WHERE {$whereSql}
+            GROUP BY a.`student_id`, a.`attendance_date`
         ) g";
         $total = 0;
         if ($types === '') {
@@ -1964,17 +2003,17 @@ class StudentDeviceAttendanceModel extends Model {
         }
 
         $sql = "SELECT
-                    `student_id`,
-                    MAX(`employee_no`) AS `employee_no`,
-                    MAX(`student_name`) AS `student_name`,
-                    `attendance_date`,
-                    MAX(`machine_id`) AS `machine_id`,
-                    GROUP_CONCAT(`attendance_time` ORDER BY `attendance_time` ASC SEPARATOR ',') AS `times_csv`,
+                    a.`student_id`,
+                    MAX(a.`employee_no`) AS `employee_no`,
+                    MAX(a.`student_name`) AS `student_name`,
+                    a.`attendance_date`,
+                    MAX(a.`machine_id`) AS `machine_id`,
+                    GROUP_CONCAT(a.`attendance_time` ORDER BY a.`attendance_time` ASC SEPARATOR ',') AS `times_csv`,
                     COUNT(*) AS `punch_count`
-                FROM `{$this->table}`
+                FROM `{$this->table}` a
                 WHERE {$whereSql}
-                GROUP BY `student_id`, `attendance_date`
-                ORDER BY `attendance_date` DESC, `student_id` ASC
+                GROUP BY a.`student_id`, a.`attendance_date`
+                ORDER BY a.`attendance_date` DESC, a.`student_id` ASC
                 LIMIT ? OFFSET ?";
 
         $rows = [];
@@ -2177,6 +2216,22 @@ class StudentDeviceAttendanceModel extends Model {
         $toSec = ($toParts[0] * 3600) + ($toParts[1] * 60) + ($toParts[2] ?? 0);
         $diff = $toSec - $fromSec;
         return $diff > 0 ? $diff : 0;
+    }
+
+    /** Inclusive clock bound. HH:MM becomes HH:MM:00 for from, HH:MM:59 for to. */
+    private function clockFilterBound(string $raw, bool $endOfMinute): string {
+        $raw = trim($raw);
+        if (preg_match('/^(\d{1,2}):(\d{2}):(\d{2})$/', $raw, $m)) {
+            return str_pad((string) ((int) $m[1]), 2, '0', STR_PAD_LEFT)
+                . ':' . str_pad((string) ((int) $m[2]), 2, '0', STR_PAD_LEFT)
+                . ':' . str_pad((string) ((int) $m[3]), 2, '0', STR_PAD_LEFT);
+        }
+        if (preg_match('/^(\d{1,2}):(\d{2})$/', $raw, $m)) {
+            return str_pad((string) ((int) $m[1]), 2, '0', STR_PAD_LEFT)
+                . ':' . str_pad((string) ((int) $m[2]), 2, '0', STR_PAD_LEFT)
+                . ($endOfMinute ? ':59' : ':00');
+        }
+        return $endOfMinute ? '23:59:59' : '00:00:00';
     }
 
     private static function normalizeTime(?string $time): string {

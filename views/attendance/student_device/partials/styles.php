@@ -237,7 +237,7 @@ $GLOBALS['__student_device_styles_loaded'] = true;
 .student-device-page .sd-month-filter-grid,
 .student-device-page .sd-status-filter-grid {
     display: grid;
-    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 0.75rem 0.85rem;
     align-items: end;
     width: 100%;

@@ -342,6 +342,11 @@ class StudentDeviceAttendanceController extends Controller {
         $date = trim((string) $this->get('date', ''));
         $dateFrom = trim((string) $this->get('date_from', ''));
         $dateTo = trim((string) $this->get('date_to', ''));
+        $timeFrom = $this->normalizeClockHm((string) $this->get('time_from', ''));
+        $timeTo = $this->normalizeClockHm((string) $this->get('time_to', ''));
+        $departmentId = trim((string) $this->get('department_id', ''));
+        $courseId = trim((string) $this->get('course_id', ''));
+        $academicYear = trim((string) $this->get('academic_year', ''));
         $filters = [];
         if ($personId !== '') {
             $filters['person_id'] = $personId;
@@ -358,8 +363,91 @@ class StudentDeviceAttendanceController extends Controller {
         if ($dateTo !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateTo)) {
             $filters['date_to'] = $dateTo;
         }
+        if ($timeFrom !== '' && $timeTo !== '' && $timeFrom > $timeTo) {
+            [$timeFrom, $timeTo] = [$timeTo, $timeFrom];
+        }
+        if ($timeFrom !== '') {
+            $filters['time_from'] = $timeFrom;
+        }
+        if ($timeTo !== '') {
+            $filters['time_to'] = $timeTo;
+        }
+        if ($departmentId !== '') {
+            $filters['department_id'] = $departmentId;
+        }
+        if ($courseId !== '') {
+            $filters['course_id'] = $courseId;
+        }
+        if ($academicYear !== '') {
+            $filters['academic_year'] = $academicYear;
+        }
         if ((string) $this->get('first_last', '') === '1') {
             $filters['first_last'] = '1';
+        }
+        return $filters;
+    }
+
+    /** HH:MM from a time input. Empty when the value is not a clock time. */
+    private function normalizeClockHm(string $raw): string {
+        $raw = trim($raw);
+        if (!preg_match('/^(\d{1,2}):(\d{2})(?::\d{2})?$/', $raw, $m)) {
+            return '';
+        }
+        $hour = (int) $m[1];
+        $minute = (int) $m[2];
+        if ($hour < 0 || $hour > 23 || $minute < 0 || $minute > 59) {
+            return '';
+        }
+        return str_pad((string) $hour, 2, '0', STR_PAD_LEFT) . ':' . str_pad((string) $minute, 2, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * Department / course / academic-year dropdowns for attendance event filters.
+     *
+     * @param array{department_scope:?string} $ctx
+     * @return array{departments:list<array<string,mixed>>,courses:list<array<string,mixed>>,academicYears:list<string>,departmentId:string,isHodScoped:bool}
+     */
+    private function eventFilterOptions(array $ctx, array $filters): array {
+        $departmentId = trim((string) ($filters['department_id'] ?? ''));
+        if (($ctx['department_scope'] ?? null) !== null) {
+            $departmentId = (string) $ctx['department_scope'];
+        }
+
+        $departmentModel = $this->model('DepartmentModel');
+        $courseModel = $this->model('CourseModel');
+        $studentModel = $this->model('StudentModel');
+        $allDepartments = $departmentModel->getAll();
+        if (($ctx['department_scope'] ?? null) !== null) {
+            $departments = array_values(array_filter(
+                $allDepartments,
+                static function (array $d) use ($ctx): bool {
+                    return (string) ($d['department_id'] ?? '') === (string) $ctx['department_scope'];
+                }
+            ));
+        } else {
+            $departments = $allDepartments;
+        }
+
+        $courses = [];
+        if ($departmentId !== '') {
+            $courses = $courseModel->getCoursesWithDepartment(['department_id' => $departmentId]);
+        }
+
+        return [
+            'departments' => $departments,
+            'courses' => $courses,
+            'academicYears' => $studentModel->getAcademicYears(),
+            'departmentId' => $departmentId,
+            'isHodScoped' => ($ctx['department_scope'] ?? null) !== null,
+        ];
+    }
+
+    /**
+     * @param array{department_scope:?string} $ctx
+     */
+    private function applyEventDepartmentScope(array $filters, array $ctx): array {
+        if (($ctx['department_scope'] ?? null) !== null) {
+            $filters['department_id'] = (string) $ctx['department_scope'];
         }
         return $filters;
     }
@@ -735,9 +823,10 @@ class StudentDeviceAttendanceController extends Controller {
         }
         $svc = $this->syncService();
         $att = $svc->attendanceModel();
-        $filters = $this->filtersFromRequest();
+        $filters = $this->applyEventDepartmentScope($this->filtersFromRequest(), $ctx);
         $page = max(1, (int) $this->get('page', 1));
         $result = $att->searchDailyGrouped($filters, $page, 50);
+        $filterOptions = $this->eventFilterOptions($ctx, $filters);
 
         $lastQuick = (int) ($_SESSION['student_att_last_quick_sync'] ?? 0);
         $autoSync = !empty($ctx['can_manage'])
@@ -784,6 +873,10 @@ class StudentDeviceAttendanceController extends Controller {
             'total' => $result['total'],
             'pageNum' => $page,
             'perPage' => 50,
+            'departments' => $filterOptions['departments'],
+            'courses' => $filterOptions['courses'],
+            'academicYears' => $filterOptions['academicYears'],
+            'isHodScoped' => $filterOptions['isHodScoped'],
             'autoQuickSync' => $autoSync,
             'quickSyncUrl' => $this->urls()['quick_sync_chunk'],
             'rangeSyncUrl' => $this->urls()['range_sync_chunk'],
@@ -3416,11 +3509,12 @@ class StudentDeviceAttendanceController extends Controller {
     }
 
     public function exportExcel() {
-        if ($this->requireDashboardAccess() === null) {
+        $ctx = $this->requireDashboardAccess();
+        if ($ctx === null) {
             return;
         }
         $svc = $this->syncService();
-        $filters = $this->filtersFromRequest();
+        $filters = $this->applyEventDepartmentScope($this->filtersFromRequest(), $ctx);
         $rowsRaw = $svc->attendanceModel()->exportDailyGrouped($filters);
 
         $firstLast = !empty($filters['first_last']);
@@ -3450,11 +3544,12 @@ class StudentDeviceAttendanceController extends Controller {
     }
 
     public function exportCsv() {
-        if ($this->requireDashboardAccess() === null) {
+        $ctx = $this->requireDashboardAccess();
+        if ($ctx === null) {
             return;
         }
         $svc = $this->syncService();
-        $filters = $this->filtersFromRequest();
+        $filters = $this->applyEventDepartmentScope($this->filtersFromRequest(), $ctx);
         $rows = $svc->attendanceModel()->exportDailyGrouped($filters);
         $filename = 'student_attendance_' . date('Y-m-d') . '.csv';
         header('Content-Type: text/csv; charset=utf-8');
