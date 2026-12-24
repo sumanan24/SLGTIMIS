@@ -348,8 +348,8 @@ class StudentApplicationController extends Controller {
         $seoCfg = SeoHelper::config();
         $level = RenewableEnergyApplication::LEVEL;
         return $this->view('student_application/form_wizard_renewable', [
-            'title' => 'Renewable Energy NVQ Level 04 Online Application 2026',
-            'seo_description' => 'SLGTI online application for the Renewable Energy course at NVQ Level 04.',
+            'title' => 'Renewable Energy NVQ Level 04, 05, 06 Online Application 2026',
+            'seo_description' => 'SLGTI online application for the Renewable Energy course at NVQ Level 04, 05, 06.',
             'seo_keywords' => $seoCfg['application_keywords'],
             'seo_robots' => 'index, follow',
             'use_public_layout' => true,

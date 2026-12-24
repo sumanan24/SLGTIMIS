@@ -89,9 +89,9 @@ $dobMin = $today->modify('-90 years')->format('Y-m-d');
           <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
             <div class="min-w-0">
               <div class="small text-muted fw-semibold">Sri Lanka German Training Institute · Apply online 2026</div>
-              <h1 class="h3 mb-0 text-dark">Renewable Energy application — NVQ Level 04</h1>
+              <h1 class="h3 mb-0 text-dark">Renewable Energy application — NVQ Level 04, 05, 06</h1>
             </div>
-            <span class="badge text-bg-success bg-opacity-75" id="levelBadge">Level 04</span>
+            <span class="badge text-bg-success bg-opacity-75" id="levelBadge">Level 04, 05, 06</span>
           </div>
         </div>
 
@@ -463,7 +463,7 @@ window.RENEWABLE_COURSES = <?php echo json_encode($renewable_courses, JSON_HEX_T
     if (cHid) cHid.value = course;
     if (cDisp) cDisp.value = course;
     var badge = $('levelBadge');
-    if (badge) badge.textContent = 'Level 04';
+    if (badge) badge.textContent = 'Level 04, 05, 06';
     var schoolHelp = $('schoolStepHelp');
     if (schoolHelp) {
       schoolHelp.innerHTML = '<strong>Level 04:</strong> Complete <strong>either</strong> this O/L block <strong>or</strong> all NVQ fields in step 5 (you may do both). NVQ-only applicants may leave index, year, and all O/L results empty.';
