@@ -408,6 +408,9 @@ $educationPages = ['departments', 'courses', 'modules', 'staff', 'academic-years
                             $studentApplicationsPages = [];
                             if (!empty($canViewStudentApplications)) {
                                 $studentApplicationsPages[] = 'student-applications';
+                                $studentApplicationsPages[] = 'all-applications';
+                                $studentApplicationsPages[] = 'online-applications';
+                                $studentApplicationsPages[] = 'renewable-applications';
                             }
                             if (!empty($canViewApplicationAdmissionSchedules)) {
                                 $studentApplicationsPages[] = 'application-admission';
@@ -505,7 +508,13 @@ $educationPages = ['departments', 'courses', 'modules', 'staff', 'academic-years
                                         <ul class="submenu" style="<?php echo $studentAppsOpen ? 'display: block;' : ''; ?>">
                                             <?php if (!empty($canViewStudentApplications)): ?>
                                             <li>
-                                                <a href="<?php echo APP_URL; ?>/student-applications" class="<?php echo (isset($page) && $page === 'student-applications') ? 'active' : ''; ?>">
+                                                <a href="<?php echo APP_URL; ?>/student-applications" class="<?php echo (isset($page) && ($page === 'student-applications' || $page === 'renewable-applications' || $page === 'online-applications')) ? 'active' : ''; ?>">
+                                                    <i class="fas fa-solar-panel"></i>
+                                                    <span>Renewable Energy</span>
+                                                </a>
+                                            </li>
+                                            <li>
+                                                <a href="<?php echo APP_URL; ?>/all-applications" class="<?php echo (isset($page) && $page === 'all-applications') ? 'active' : ''; ?>">
                                                     <i class="fas fa-file-alt"></i>
                                                     <span>Online applications</span>
                                                 </a>

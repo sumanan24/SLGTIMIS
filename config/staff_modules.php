@@ -71,7 +71,7 @@ return [
     ],
     'student_applications' => [
         'label' => 'Student Applications',
-        'prefixes' => ['student-applications', 'application-admission'],
+        'prefixes' => ['student-applications', 'online-applications', 'all-applications', 'renewable-applications', 'application-admission'],
         'sort' => 140,
     ],
     'instructor_diary' => [

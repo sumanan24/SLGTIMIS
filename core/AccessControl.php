@@ -472,7 +472,7 @@ class AccessControl {
             return true;
         }
         $prefixes = [
-            'student/', 'student-application', 'level04application', 'level05application',
+            'student/', 'student-application', 'level04application', 'level05application', 'renewableapplication',
             'application-admission/public', 'application-admission/interview-letter',
             'devices/qr/', 'guidelines/',
         ];

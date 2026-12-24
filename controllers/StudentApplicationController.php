@@ -1,6 +1,6 @@
 <?php
 /**
- * Public student applications (NVQ Level 04 / 05) — no login required.
+ * Public student applications (NVQ Level 04 / 05 / Renewable Energy Level 04) — no login required.
  *
  * Uploaded documents (MVC Level 04/05) use the same layout as Level 05 (`level05application`):
  *   uploads/student_applications/{NIC}/
@@ -56,11 +56,13 @@ class StudentApplicationController extends Controller {
         }
         if (!StudentApplicationModel::isSubmittedForStaffReview($app)) {
             $_SESSION['error'] = 'This registration is still incomplete (NIC-only draft). Student Affairs staff only see submitted applications with both the NIC copy and birth certificate uploaded. Administrators (ADM) can open all records.';
-            $this->redirect('student-applications');
+            $this->redirect($this->staffApplicationsListRoute($app));
         }
-        if (!StudentApplicationModel::hasNicAndBirthCertificateUploaded($app)) {
+        require_once BASE_PATH . '/helpers/RenewableEnergyApplication.php';
+        $renewableRow = RenewableEnergyApplication::isRenewableCourseName(trim((string) ($app['course_priority_1'] ?? '')));
+        if (!$renewableRow && !StudentApplicationModel::hasNicAndBirthCertificateUploaded($app)) {
             $_SESSION['error'] = 'This application is missing the NIC copy and/or birth certificate upload. Student Affairs staff only see applications with both documents present. Administrators (ADM) can open all records.';
-            $this->redirect('student-applications');
+            $this->redirect($this->staffApplicationsListRoute($app));
         }
     }
 
@@ -296,6 +298,196 @@ class StudentApplicationController extends Controller {
         return $this->showForm('05');
     }
 
+    public function renewable() {
+        require_once BASE_PATH . '/helpers/RenewableEnergyApplication.php';
+        RenewableEnergyApplication::ensureCoursesExist();
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            return $this->processRenewableSubmit();
+        }
+        $flash = null;
+        $old = [];
+        $readonlyAfterSubmit = false;
+        if ($this->get('submitted') === '1') {
+            if (!empty($_SESSION['flash_student_application_ok'])) {
+                $flash = $_SESSION['flash_student_application_ok'];
+                unset($_SESSION['flash_student_application_ok']);
+            }
+            if (!empty($_SESSION['flash_student_application_resume']) && is_array($_SESSION['flash_student_application_resume'])) {
+                $resume = $_SESSION['flash_student_application_resume'];
+                $resumeLevel = trim((string) ($resume['application_level'] ?? ''));
+                if (RenewableEnergyApplication::isValidLevel($resumeLevel) && !empty($resume['renewable'])) {
+                    unset($_SESSION['flash_student_application_resume']);
+                    $model = $this->model('StudentApplicationModel');
+                    $aid = (int) ($resume['application_id'] ?? 0);
+                    $sessNic = $this->normalizeNic((string) ($resume['student_nic'] ?? ''));
+                    $row = $aid > 0 ? $model->findById($aid) : null;
+                    if (
+                        $row
+                        && trim((string) ($row['application_level'] ?? '')) === $resumeLevel
+                        && $this->normalizeNic((string) ($row['student_nic'] ?? '')) === $sessNic
+                        && RenewableEnergyApplication::rowIsRenewableApplication($row)
+                    ) {
+                        $old = $this->studentApplicationRowForApiJson($model, $row);
+                        $old['application_workflow_status'] = strtolower(trim((string) ($row['status'] ?? '')));
+                        $readonlyAfterSubmit = true;
+                    }
+                }
+            }
+        }
+
+        return $this->renderRenewableForm([], $old, $flash, $readonlyAfterSubmit);
+    }
+
+    /**
+     * @param list<string> $errors
+     * @param array<string, mixed> $old
+     */
+    private function renderRenewableForm(array $errors, array $old, ?string $flashSuccess = null, bool $readonlyAfterSubmit = false) {
+        require_once BASE_PATH . '/core/SeoHelper.php';
+        require_once BASE_PATH . '/helpers/RenewableEnergyApplication.php';
+        $seoCfg = SeoHelper::config();
+        $level = RenewableEnergyApplication::LEVEL;
+        return $this->view('student_application/form_wizard_renewable', [
+            'title' => 'Renewable Energy NVQ Level 04 Online Application 2026',
+            'seo_description' => 'SLGTI online application for the Renewable Energy course at NVQ Level 04.',
+            'seo_keywords' => $seoCfg['application_keywords'],
+            'seo_robots' => 'index, follow',
+            'use_public_layout' => true,
+            'application_level' => $level,
+            'csrf_token' => $this->generateStudentApplicationCsrfToken(),
+            'errors' => $errors,
+            'old' => $old,
+            'flash_success' => $flashSuccess,
+            'readonly_after_submit' => $readonlyAfterSubmit,
+            'sl_provinces_districts' => $this->getProvinceDistrictMap(),
+            'sl_district_postal_codes' => $this->getDistrictPostalMap(),
+            'renewable_courses' => RenewableEnergyApplication::coursesByLevel(),
+        ]);
+    }
+
+    private function processRenewableSubmit() {
+        require_once BASE_PATH . '/helpers/RenewableEnergyApplication.php';
+        $token = (string) $this->post('csrf_token', '');
+        if (!$this->verifyStudentApplicationCsrfToken($token)) {
+            return $this->renderRenewableForm(['This form is out of date or the security check failed. Please refresh the page and send again.'], $_POST, null);
+        }
+        $level = RenewableEnergyApplication::LEVEL;
+        $_POST['application_level'] = $level;
+        if (!RenewableEnergyApplication::isValidLevel($level)) {
+            return $this->renderRenewableForm(['This application is for NVQ Level 04 only.'], $_POST, null);
+        }
+        $_POST['course_priority_1'] = RenewableEnergyApplication::courseNameForLevel($level);
+        $_POST['course_priority_2'] = '';
+        $_POST['course_priority_3'] = '';
+        $_POST['dept_pref_1'] = RenewableEnergyApplication::DEPARTMENT_ID;
+        $_POST['application_stream'] = RenewableEnergyApplication::STREAM;
+
+        $model = $this->model('StudentApplicationModel');
+        $postedNicBlock = $this->normalizeNic((string) $this->post('student_nic', ''));
+        if ($this->isValidNic($postedNicBlock)) {
+            $cross = $this->studentApplicationNicBlockedByOtherLevel($model, $postedNicBlock, $level);
+            if ($cross !== null) {
+                return $this->renderRenewableForm([$cross], $this->oldPostWithStudentApplicationDocPaths($level, $_POST), null);
+            }
+        }
+        $appId = (int) $this->post('application_id', 0);
+        $existingDocPaths = null;
+        $targetId = 0;
+
+        if ($appId > 0) {
+            $existing = $model->findById($appId);
+            if (!$existing) {
+                return $this->renderRenewableForm(['We could not find that application. Please start again from step 1.'], $_POST, null);
+            }
+            if (trim((string) ($existing['application_level'] ?? '')) !== $level) {
+                return $this->renderRenewableForm(['This form does not match the saved application level. Open the correct application link.'], $_POST, null);
+            }
+            if (!RenewableEnergyApplication::isRenewableCourseName(trim((string) ($existing['course_priority_1'] ?? '')))) {
+                return $this->renderRenewableForm(['This saved record is not a Renewable Energy application. Start again from step 1.'], $_POST, null);
+            }
+            $postedNic = $this->normalizeNic((string) $this->post('student_nic', ''));
+            if (trim((string) ($existing['student_nic'] ?? '')) !== $postedNic) {
+                return $this->renderRenewableForm(['The NIC does not match this application record.'], $_POST, null);
+            }
+            $existingDocPaths = [];
+            foreach (StudentApplicationModel::DOCUMENT_PATH_COLUMNS as $col) {
+                $existingDocPaths[$col] = trim((string) ($existing[$col] ?? ''));
+            }
+            $targetId = $appId;
+        }
+
+        $errors = $this->validateApplication($level, $existingDocPaths, false);
+        if (!empty($errors)) {
+            return $this->renderRenewableForm($errors, $this->oldPostWithStudentApplicationDocPaths($level, $_POST), null);
+        }
+
+        $row = $this->buildRowFromPost($level, $existingDocPaths !== null);
+        $row['course_priority_1'] = RenewableEnergyApplication::courseNameForLevel($level);
+        $row['course_priority_2'] = null;
+        $row['course_priority_3'] = null;
+        $sqlErr = null;
+
+        if ($targetId > 0) {
+            $ok = $model->update($targetId, $row, $sqlErr);
+            if (!$ok) {
+                $msg = 'We could not update your form. ';
+                if ($sqlErr && (stripos($sqlErr, 'Duplicate') !== false || stripos($sqlErr, 'uq_') !== false)) {
+                    $msg .= 'Another application may already use this email for this level.';
+                } else {
+                    $msg .= 'Please try again or phone the institute.';
+                }
+                if ($sqlErr) {
+                    error_log('Renewable application update: ' . $sqlErr);
+                }
+                return $this->renderRenewableForm([$msg], $this->oldPostWithStudentApplicationDocPaths($level, $_POST), null);
+            }
+        } else {
+            $newId = $model->insertApplication($row, $sqlErr);
+            if ($newId === false) {
+                $msg = 'We could not save your form. ';
+                if ($sqlErr && (stripos($sqlErr, 'Duplicate') !== false || stripos($sqlErr, 'uq_') !== false)) {
+                    $msg .= 'Please try again or phone the institute.';
+                } else {
+                    $msg .= 'Please try again or phone the institute.';
+                }
+                if ($sqlErr) {
+                    error_log('Renewable application insert: ' . $sqlErr);
+                }
+                return $this->renderRenewableForm([$msg], $this->oldPostWithStudentApplicationDocPaths($level, $_POST), null);
+            }
+            $targetId = (int) $newId;
+        }
+
+        $paths = [];
+        try {
+            $nic = $this->normalizeNic((string) $this->post('student_nic', ''));
+            $paths = $this->collectUploads($targetId, $nic, $level, $existingDocPaths, true);
+            if ($paths !== []) {
+                $paths = $this->finalizeDocPathsUnderNicFolder($paths, $nic);
+            }
+        } catch (Exception $e) {
+            return $this->renderRenewableForm(['Upload problem: ' . $e->getMessage()], $this->oldPostWithStudentApplicationDocPaths($level, $_POST), null);
+        }
+
+        if (!empty($paths)) {
+            $model->updateDocumentPaths($targetId, $paths);
+        }
+
+        if ($appId > 0) {
+            $_SESSION['flash_student_application_ok'] = 'Your Renewable Energy Level ' . $level . ' application #' . $targetId . ' was updated successfully.';
+        } else {
+            $_SESSION['flash_student_application_ok'] = 'Thank you. We received your Renewable Energy application. Your reference number is #' . $targetId . '.';
+        }
+        $_SESSION['flash_student_application_resume'] = [
+            'application_id' => $targetId,
+            'student_nic' => $nic,
+            'application_level' => $level,
+            'renewable' => true,
+        ];
+        header('Location: ' . rtrim(APP_URL, '/') . '/renewableapplication?submitted=1', true, 303);
+        exit;
+    }
+
     private function showForm(string $level) {
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             return $this->processSubmit($level);
@@ -420,6 +612,17 @@ class StudentApplicationController extends Controller {
         $existingDocPaths = null;
         $targetId = 0;
 
+        if ($appId < 1 && $this->isValidNic($postedNicBlock)) {
+            $existingGeneral = $model->findLatestGeneralByNicAndLevel($postedNicBlock, $level);
+            if ($existingGeneral) {
+                return $this->renderForm($level, ['You already sent an application with this ID card for this level. Use the same NIC on step 1 to load and edit it.'], $this->oldPostWithStudentApplicationDocPaths($level, $_POST), null);
+            }
+        }
+        $postedEmail = trim((string) $this->post('student_email', ''));
+        if ($postedEmail !== '' && $model->generalEmailTaken($postedEmail, $level, $appId)) {
+            return $this->renderForm($level, ['Another application already uses this email for this level.'], $this->oldPostWithStudentApplicationDocPaths($level, $_POST), null);
+        }
+
         if ($appId > 0) {
             $existing = $model->findById($appId);
             if (!$existing) {
@@ -427,6 +630,10 @@ class StudentApplicationController extends Controller {
             }
             if (trim((string) ($existing['application_level'] ?? '')) !== $level) {
                 return $this->renderForm($level, ['This form does not match the saved application level. Open the correct application link.'], $_POST, null);
+            }
+            require_once BASE_PATH . '/helpers/RenewableEnergyApplication.php';
+            if (RenewableEnergyApplication::isRenewableCourseName(trim((string) ($existing['course_priority_1'] ?? '')))) {
+                return $this->renderForm($level, ['This saved record is a Renewable Energy application. Open the Renewable Energy form to continue it.'], $_POST, null);
             }
             $postedNic = $this->normalizeNic((string) $this->post('student_nic', ''));
             if (trim((string) ($existing['student_nic'] ?? '')) !== $postedNic) {
@@ -686,7 +893,7 @@ class StudentApplicationController extends Controller {
      * @param array<string, string>|null $existingDocPaths DB column => relative path (non-empty = already stored)
      * @return list<string>
      */
-    private function validateApplication(string $level, ?array $existingDocPaths = null): array {
+    private function validateApplication(string $level, ?array $existingDocPaths = null, bool $requireUploads = true): array {
         require_once BASE_PATH . '/models/StudentApplicationModel.php';
         $t = function (string $key): string {
             return trim((string) $this->post($key, ''));
@@ -704,6 +911,15 @@ class StudentApplicationController extends Controller {
         foreach ($requiredStrings as $key) {
             if ($t($key) === '') {
                 return ['Please fill in all empty boxes.'];
+            }
+        }
+
+        $renewableStream = trim((string) $this->post('application_stream', '')) === 'renewable';
+        if ($renewableStream) {
+            require_once BASE_PATH . '/helpers/RenewableEnergyApplication.php';
+            $wantCourse = RenewableEnergyApplication::courseNameForLevel($level);
+            if ($wantCourse === '' || strcasecmp($t('course_priority_1'), $wantCourse) !== 0) {
+                return ['This application is for the Renewable Energy course only.'];
             }
         }
 
@@ -753,6 +969,14 @@ class StudentApplicationController extends Controller {
         for ($i = 1; $i <= 3; $i++) {
             $courseId = $t('course_priority_' . $i);
             if ($courseId === '') {
+                continue;
+            }
+            if ($renewableStream) {
+                require_once BASE_PATH . '/helpers/RenewableEnergyApplication.php';
+                $want = RenewableEnergyApplication::courseForLevel($level);
+                if ($want === null || !$courseModel->isActiveForStudents((string) $want['course_id'])) {
+                    return ['The Renewable Energy course for this NVQ level is not open for enrollment. Please contact the institute.'];
+                }
                 continue;
             }
             if (!$courseModel->isActiveForStudents($courseId)) {
@@ -909,6 +1133,9 @@ class StudentApplicationController extends Controller {
             $col = $this->studentApplicationUploadColumnForField($fk);
             $hasExisting = $existingDocPaths !== null && $col !== null && trim((string) ($existingDocPaths[$col] ?? '')) !== '';
             if ($hasExisting && !$this->isSuccessfulClientUpload($fk)) {
+                continue;
+            }
+            if (!$requireUploads && !$this->clientUploadWasAttempted($fk)) {
                 continue;
             }
             if (!$this->isSuccessfulClientUpload($fk)) {
@@ -1124,7 +1351,7 @@ class StudentApplicationController extends Controller {
      * @return array<string, string> DB column => relative stored path
      */
     private function collectOptionalProgressUploads(int $applicationId, string $nic): array {
-        $fields = ['nic_document', 'birth_certificate', 'ol_certificate', 'nvq_certificate', 'bank_receipt'];
+        $fields = ['nic_document', 'birth_certificate', 'ol_certificate', 'al_certificate', 'nvq_certificate', 'bank_receipt'];
         $out = [];
         foreach ($fields as $fk) {
             $col = $this->studentApplicationUploadColumnForField($fk);
@@ -1173,7 +1400,7 @@ class StudentApplicationController extends Controller {
      * @param array<string, string>|null $existingDocPaths DB column => stored relative path (for updates: keep path when no new file)
      * @return array<string, string>
      */
-    private function collectUploads(int $applicationId, string $nic, string $level, ?array $existingDocPaths = null): array {
+    private function collectUploads(int $applicationId, string $nic, string $level, ?array $existingDocPaths = null, bool $allowMissing = false): array {
         $t = function (string $key): string {
             return trim((string) $this->post($key, ''));
         };
@@ -1202,6 +1429,9 @@ class StudentApplicationController extends Controller {
                     $out[$dbCol] = $prev;
                     continue;
                 }
+                if ($allowMissing && !$this->clientUploadWasAttempted($fileKey)) {
+                    continue;
+                }
                 throw new Exception('Missing or invalid upload: ' . $fileKey);
             }
             $path = $this->handleUpload($fileKey, $applicationId, $fileKey, $nic);
@@ -1217,6 +1447,18 @@ class StudentApplicationController extends Controller {
      * True when PHP accepted an upload for this input (multipart file field).
      * Some Windows/WAMP setups report UPLOAD_ERR_OK but is_uploaded_file() is false; allow readable temp file.
      */
+    private function clientUploadWasAttempted(string $fieldName): bool {
+        if (!isset($_FILES[$fieldName]) || !is_array($_FILES[$fieldName])) {
+            return false;
+        }
+        $error = (int) ($_FILES[$fieldName]['error'] ?? UPLOAD_ERR_NO_FILE);
+        if ($error === UPLOAD_ERR_NO_FILE) {
+            return false;
+        }
+        $name = trim((string) ($_FILES[$fieldName]['name'] ?? ''));
+        return $name !== '' || $error !== UPLOAD_ERR_NO_FILE;
+    }
+
     private function isSuccessfulClientUpload(string $fieldName): bool {
         if (!isset($_FILES[$fieldName]) || !is_array($_FILES[$fieldName])) {
             return false;
@@ -1490,18 +1732,20 @@ class StudentApplicationController extends Controller {
      * One NIC may not have both Level 04 and Level 05 applications.
      */
     private function studentApplicationNicBlockedByOtherLevel(StudentApplicationModel $model, string $nic, string $level): ?string {
-        if (!in_array($level, ['04', '05'], true)) {
+        if (!StudentApplicationModel::isValidApplicationLevel($level)) {
             return null;
         }
-        $other = $level === '04' ? '05' : '04';
-        $row = $model->findByNicAndLevel($nic, $other);
-        if ($row === null) {
-            return null;
+        foreach (StudentApplicationModel::APPLICATION_LEVELS as $other) {
+            if ($other === $level) {
+                continue;
+            }
+            $row = $model->findByNicAndLevel($nic, $other);
+            if ($row === null) {
+                continue;
+            }
+            return 'This NIC already has a Level ' . $other . ' application. You cannot apply for Level ' . $level . ' with the same NIC.';
         }
-        if ($level === '05') {
-            return 'This NIC already has a Level 04 application. You cannot apply for Level 05 with the same NIC.';
-        }
-        return 'This NIC already has a Level 05 application. You cannot use the Level 04 online application with the same NIC.';
+        return null;
     }
 
     /**
@@ -1519,6 +1763,7 @@ class StudentApplicationController extends Controller {
         if (!is_array($input)) {
             $input = [];
         }
+        require_once BASE_PATH . '/models/StudentApplicationModel.php';
         $nic = $this->normalizeNic((string) ($input['nic'] ?? ''));
         $level = trim((string) ($input['application_level'] ?? ''));
         if ($level === '') {
@@ -1529,10 +1774,15 @@ class StudentApplicationController extends Controller {
             echo json_encode(['status' => 'error', 'message' => 'Enter a valid NIC (9 digits + V or X, or 12 digits).']);
             exit;
         }
-        if (!in_array($level, ['04', '05'], true)) {
+        if (!StudentApplicationModel::isValidApplicationLevel($level)) {
             http_response_code(422);
             echo json_encode(['status' => 'error', 'message' => 'Invalid application level.']);
             exit;
+        }
+        $renewableStream = trim((string) ($input['application_stream'] ?? '')) === 'renewable';
+        if ($renewableStream) {
+            require_once BASE_PATH . '/helpers/RenewableEnergyApplication.php';
+            $level = RenewableEnergyApplication::LEVEL;
         }
         try {
             $model = $this->model('StudentApplicationModel');
@@ -1542,15 +1792,42 @@ class StudentApplicationController extends Controller {
                 echo json_encode(['status' => 'error', 'message' => $blockMsg]);
                 exit;
             }
-            $row = $model->findByNicAndLevel($nic, $level);
+            if ($renewableStream) {
+                $row = $model->findLatestRenewableByNic($nic);
+            } else {
+                $row = $model->findLatestGeneralByNicAndLevel($nic, $level);
+            }
         } catch (Throwable $e) {
             error_log('apiCheckApplication: ' . $e->getMessage());
             http_response_code(500);
             echo json_encode(['status' => 'error', 'message' => 'Could not verify NIC.']);
             exit;
         }
-        if ($level === '04') {
+        if ($level === '04' || $renewableStream) {
             $this->tryEnsureNicStudentUploadDirectory($nic);
+        }
+        if ($renewableStream) {
+            $continueExisting = is_array($row) && !$this->renewableApplicationIsFullySubmitted($row);
+            if ($continueExisting) {
+                $data = $this->studentApplicationRowForApiJson($model, $row);
+                echo json_encode(['status' => 'exists', 'data' => $data], JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+            try {
+                $source = $model->findLatestPrefillSourceByNic($nic);
+            } catch (Throwable $e) {
+                error_log('apiCheckApplication prefill: ' . $e->getMessage());
+                $source = is_array($row) ? $row : null;
+            }
+            if (is_array($source)) {
+                $data = $this->studentApplicationRowForApiJson($model, $source);
+                $data['application_id'] = '';
+                $data['status'] = 'new';
+                echo json_encode(['status' => 'prefill', 'data' => $data], JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+            echo json_encode(['status' => 'new']);
+            exit;
         }
         if ($row) {
             $data = $this->studentApplicationRowForApiJson($model, $row);
@@ -1559,6 +1836,31 @@ class StudentApplicationController extends Controller {
         }
         echo json_encode(['status' => 'new']);
         exit;
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     */
+    private function renewableApplicationIsFullySubmitted(array $row): bool {
+        $t = static function (string $key) use ($row): string {
+            return trim((string) ($row[$key] ?? ''));
+        };
+        if (!$this->isOlPathComplete($t) && !$this->isNvqPathComplete($t, '04')) {
+            return false;
+        }
+        $req = ['nic_document_path', 'birth_certificate_path', 'bank_receipt_path'];
+        if ($this->isOlPathComplete($t)) {
+            $req[] = 'ol_certificate_path';
+        }
+        if ($this->isNvqPathComplete($t, '04')) {
+            $req[] = 'nvq_certificate_path';
+        }
+        foreach ($req as $col) {
+            if ($t($col) === '') {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**
@@ -1579,7 +1881,11 @@ class StudentApplicationController extends Controller {
             exit;
         }
         $level = trim((string) ($_POST['application_level'] ?? ''));
-        if ($level !== '04') {
+        $renewableStream = trim((string) ($_POST['application_stream'] ?? '')) === 'renewable';
+        if ($renewableStream) {
+            require_once BASE_PATH . '/helpers/RenewableEnergyApplication.php';
+            $level = RenewableEnergyApplication::LEVEL;
+        } elseif ($level !== '04') {
             http_response_code(422);
             echo json_encode(['success' => false, 'message' => 'Draft registration is only for Level 04.']);
             exit;
@@ -1599,7 +1905,14 @@ class StudentApplicationController extends Controller {
                 echo json_encode(['success' => false, 'message' => $blockMsg]);
                 exit;
             }
-            $existing = $model->findByNicAndLevel($nic, $level);
+            if ($renewableStream) {
+                $existing = $model->findLatestRenewableByNic($nic);
+                if (is_array($existing) && $this->renewableApplicationIsFullySubmitted($existing)) {
+                    $existing = null;
+                }
+            } else {
+                $existing = $model->findLatestGeneralByNicAndLevel($nic, $level);
+            }
         } catch (Throwable $e) {
             error_log('apiInsertDraft: ' . $e->getMessage());
             http_response_code(500);
@@ -1618,16 +1931,37 @@ class StudentApplicationController extends Controller {
             'student_full_name' => StudentApplicationModel::DRAFT_FULL_NAME_PLACEHOLDER,
             'status' => 'new',
         ];
+        if ($renewableStream) {
+            require_once BASE_PATH . '/helpers/RenewableEnergyApplication.php';
+            $data['course_priority_1'] = RenewableEnergyApplication::courseNameForLevel($level);
+        }
+        $prefillSource = null;
+        if ($renewableStream) {
+            try {
+                $prefillSource = $model->findLatestPrefillSourceByNic($nic);
+            } catch (Throwable $ePrefill) {
+                error_log('apiInsertDraft renewable prefill lookup: ' . $ePrefill->getMessage());
+            }
+        }
         $sqlErr = null;
         $newId = $model->insertApplication($data, $sqlErr);
         if ($newId !== false) {
+            if ($renewableStream && is_array($prefillSource) && (int) ($prefillSource['application_id'] ?? 0) !== (int) $newId) {
+                try {
+                    $model->copyPrefillOntoRenewableDraft((int) $newId, $prefillSource);
+                } catch (Throwable $eCopy) {
+                    error_log('apiInsertDraft renewable prefill: ' . $eCopy->getMessage());
+                }
+            }
             $this->tryEnsureNicStudentUploadDirectory($nic);
             echo json_encode(['success' => true, 'application_id' => (int) $newId, 'already_existed' => false], JSON_UNESCAPED_UNICODE);
             exit;
         }
         if ($sqlErr !== null && stripos($sqlErr, 'Duplicate') !== false) {
             try {
-                $again = $model->findByNicAndLevel($nic, $level);
+                $again = $renewableStream
+                    ? $model->findLatestRenewableByNic($nic)
+                    : $model->findLatestGeneralByNicAndLevel($nic, $level);
                 if ($again) {
                     $this->tryEnsureNicStudentUploadDirectory($nic);
                     echo json_encode(['success' => true, 'application_id' => (int) ($again['application_id'] ?? 0), 'already_existed' => true], JSON_UNESCAPED_UNICODE);
@@ -1662,7 +1996,11 @@ class StudentApplicationController extends Controller {
             exit;
         }
         $level = trim((string) ($_POST['application_level'] ?? ''));
-        if ($level !== '04') {
+        $renewableStream = trim((string) ($_POST['application_stream'] ?? '')) === 'renewable';
+        if ($renewableStream) {
+            require_once BASE_PATH . '/helpers/RenewableEnergyApplication.php';
+            $level = RenewableEnergyApplication::LEVEL;
+        } elseif ($level !== '04') {
             http_response_code(422);
             echo json_encode(['success' => false, 'message' => 'Autosave applies to Level 04 only.']);
             exit;
@@ -1712,6 +2050,25 @@ class StudentApplicationController extends Controller {
 
         $newRow = $this->buildRowFromPost($level, true);
         $newRow = $this->mergeProgressRowWithExisting($newRow, $existing);
+        if ($renewableStream) {
+            require_once BASE_PATH . '/helpers/RenewableEnergyApplication.php';
+            $storedCourse = trim((string) ($existing['course_priority_1'] ?? ''));
+            if ($storedCourse !== '' && !RenewableEnergyApplication::isRenewableCourseName($storedCourse)) {
+                http_response_code(422);
+                echo json_encode(['success' => false, 'message' => 'This saved record is not a Renewable Energy application.']);
+                exit;
+            }
+            $newRow['course_priority_1'] = RenewableEnergyApplication::courseNameForLevel($level);
+            $newRow['course_priority_2'] = null;
+            $newRow['course_priority_3'] = null;
+        } else {
+            $postedEmail = trim((string) ($_POST['student_email'] ?? ''));
+            if ($postedEmail !== '' && $model->generalEmailTaken($postedEmail, $level, $appId)) {
+                http_response_code(422);
+                echo json_encode(['success' => false, 'message' => 'Another application already uses this email for Level 04.']);
+                exit;
+            }
+        }
 
         $sqlErr = null;
         if (!$model->update($appId, $newRow, $sqlErr)) {
@@ -1849,9 +2206,47 @@ class StudentApplicationController extends Controller {
      *   active_choices: list<int>
      * }
      */
+    private function staffApplicationsListStream(): string {
+        require_once BASE_PATH . '/core/RequestPath.php';
+        $uri = strtolower(trim(RequestPath::resolve(), '/'));
+        if ($uri === 'all-applications' || strpos($uri, 'all-applications/') === 0) {
+            return 'general';
+        }
+        return 'renewable';
+    }
+
+    /** Old duplicate Renewable Energy list URLs open the single staff list. */
+    private function redirectDuplicateRenewableListUri(): bool {
+        require_once BASE_PATH . '/core/RequestPath.php';
+        $uri = strtolower(trim(RequestPath::resolve(), '/'));
+        if (!preg_match('#^(online-applications|renewable-applications)(/.*)?$#', $uri, $m)) {
+            return false;
+        }
+        $suffix = isset($m[2]) ? $m[2] : '';
+        $qs = trim((string) ($_SERVER['QUERY_STRING'] ?? ''));
+        $this->redirect('student-applications' . $suffix . ($qs !== '' ? '?' . $qs : ''));
+        return true;
+    }
+
+    private function staffApplicationsListRoute(?array $app = null): string {
+        if (is_array($app)) {
+            require_once BASE_PATH . '/models/StudentApplicationModel.php';
+            if (StudentApplicationModel::rowIsRenewableStaffList($app)) {
+                return 'student-applications';
+            }
+            return 'all-applications';
+        }
+        require_once BASE_PATH . '/core/RequestPath.php';
+        $uri = strtolower(trim(RequestPath::resolve(), '/'));
+        if ($uri === 'all-applications' || strpos($uri, 'all-applications/') === 0) {
+            return 'all-applications';
+        }
+        return 'student-applications';
+    }
+
     private function studentApplicationsAdminListFilters(): array {
         $levelRaw = trim((string) $this->get('level', ''));
-        $filterLevel = in_array($levelRaw, ['04', '05'], true) ? $levelRaw : null;
+        $filterLevel = StudentApplicationModel::isValidApplicationLevel($levelRaw) ? $levelRaw : null;
         require_once BASE_PATH . '/models/StudentApplicationModel.php';
         $filterLanguage = StudentApplicationModel::normalizedStaffLanguageFilter($this->get('lang', ''));
 
@@ -1980,7 +2375,7 @@ class StudentApplicationController extends Controller {
     ): string {
         $tab = in_array($tab, ['approved', 'rejected'], true) ? $tab : 'new';
         $q = ['tab' => $tab];
-        if ($filterLevel === '04' || $filterLevel === '05') {
+        if (StudentApplicationModel::isValidApplicationLevel($filterLevel)) {
             $q['level'] = $filterLevel;
         }
         if ($tab === 'new' && $pageNew > 1) {
@@ -2008,13 +2403,16 @@ class StudentApplicationController extends Controller {
             $q = $this->studentApplicationsAppendChoiceFilterQuery($q, $slot);
         }
 
-        return 'student-applications?' . http_build_query($q);
+        return $this->staffApplicationsListRoute() . '?' . http_build_query($q);
     }
 
     /**
      * Staff: JSON payload to refresh applications table + tab counts (NIC filter, AJAX).
      */
     public function adminAjaxTable(): void {
+        if ($this->redirectDuplicateRenewableListUri()) {
+            return;
+        }
         if (!isset($_SESSION['user_id'])) {
             http_response_code(401);
             header('Content-Type: application/json; charset=utf-8');
@@ -2049,9 +2447,11 @@ class StudentApplicationController extends Controller {
         $excludeNicDrafts = $this->staffStudentAppsExcludeNicDrafts($userModel, $uid);
         $perPage = 20;
 
-        $countNew = $model->countListForAdmin('new', $filterLevel, $filterDeptId, $filterCourseId, $excludeNicDrafts, $nicRaw, $filterPriority, $filterLanguage, $choiceFilters, $namePhoneRaw);
-        $countApproved = $model->countListForAdmin('approved', $filterLevel, $filterDeptId, $filterCourseId, $excludeNicDrafts, $nicRaw, $filterPriority, $filterLanguage, $choiceFilters, $namePhoneRaw);
-        $countRejected = $model->countListForAdmin('rejected', $filterLevel, $filterDeptId, $filterCourseId, $excludeNicDrafts, $nicRaw, $filterPriority, $filterLanguage, $choiceFilters, $namePhoneRaw);
+        $listStream = $this->staffApplicationsListStream();
+        $listRoute = $this->staffApplicationsListRoute();
+        $countNew = $model->countListForAdmin('new', $filterLevel, $filterDeptId, $filterCourseId, $excludeNicDrafts, $nicRaw, $filterPriority, $filterLanguage, $choiceFilters, $namePhoneRaw, $listStream);
+        $countApproved = $model->countListForAdmin('approved', $filterLevel, $filterDeptId, $filterCourseId, $excludeNicDrafts, $nicRaw, $filterPriority, $filterLanguage, $choiceFilters, $namePhoneRaw, $listStream);
+        $countRejected = $model->countListForAdmin('rejected', $filterLevel, $filterDeptId, $filterCourseId, $excludeNicDrafts, $nicRaw, $filterPriority, $filterLanguage, $choiceFilters, $namePhoneRaw, $listStream);
         $maxPageNew = max(1, (int) ceil($countNew / $perPage));
         $maxPageApproved = max(1, (int) ceil($countApproved / $perPage));
         $maxPageRejected = max(1, (int) ceil($countRejected / $perPage));
@@ -2061,13 +2461,13 @@ class StudentApplicationController extends Controller {
         $pageRejected = max(1, min((int) $this->get('pr', 1), $maxPageRejected));
 
         $applicationsNew = $activeTab === 'new'
-            ? $model->getListPageForAdmin('new', $filterLevel, $pageNew, $perPage, $filterDeptId, $filterCourseId, $excludeNicDrafts, $nicRaw, $filterPriority, $filterLanguage, $choiceFilters, $namePhoneRaw)
+            ? $model->getListPageForAdmin('new', $filterLevel, $pageNew, $perPage, $filterDeptId, $filterCourseId, $excludeNicDrafts, $nicRaw, $filterPriority, $filterLanguage, $choiceFilters, $namePhoneRaw, $listStream)
             : [];
         $applicationsApproved = $activeTab === 'approved'
-            ? $model->getListPageForAdmin('approved', $filterLevel, $pageApproved, $perPage, $filterDeptId, $filterCourseId, $excludeNicDrafts, $nicRaw, $filterPriority, $filterLanguage, $choiceFilters, $namePhoneRaw)
+            ? $model->getListPageForAdmin('approved', $filterLevel, $pageApproved, $perPage, $filterDeptId, $filterCourseId, $excludeNicDrafts, $nicRaw, $filterPriority, $filterLanguage, $choiceFilters, $namePhoneRaw, $listStream)
             : [];
         $applicationsRejected = $activeTab === 'rejected'
-            ? $model->getListPageForAdmin('rejected', $filterLevel, $pageRejected, $perPage, $filterDeptId, $filterCourseId, $excludeNicDrafts, $nicRaw, $filterPriority, $filterLanguage, $choiceFilters, $namePhoneRaw)
+            ? $model->getListPageForAdmin('rejected', $filterLevel, $pageRejected, $perPage, $filterDeptId, $filterCourseId, $excludeNicDrafts, $nicRaw, $filterPriority, $filterLanguage, $choiceFilters, $namePhoneRaw, $listStream)
             : [];
 
         if (defined('BASE_PATH') && is_file(BASE_PATH . '/models/StudentModel.php')) {
@@ -2094,7 +2494,7 @@ class StudentApplicationController extends Controller {
             $display = $ts ? date('Y-m-d H:i', $ts) : $raw;
             return ['order' => $esc($raw), 'display' => $esc($display)];
         };
-        $listBase = $appBase . '/student-applications';
+        $listBase = $appBase . '/' . $listRoute;
         $activeView = 'table';
         $appendChoice = function (array $q) use ($choiceFilters): array {
             return $this->studentApplicationsAppendChoiceFilterQuery($q, $choiceFilters);
@@ -2102,7 +2502,7 @@ class StudentApplicationController extends Controller {
         $makeListQuery = static function (?string $level, string $tab, int $pn, int $pa, int $pr, ?string $viewOverride = null, ?string $language = null) use ($activeView, $filterLanguage, $appendChoice): array {
             $tab = in_array($tab, ['approved', 'rejected'], true) ? $tab : 'new';
             $q = ['tab' => $tab];
-            if ($level === '04' || $level === '05') {
+            if (StudentApplicationModel::isValidApplicationLevel($level)) {
                 $q['level'] = $level;
             }
             if ($tab === 'new' && $pn > 1) {
@@ -2204,6 +2604,9 @@ class StudentApplicationController extends Controller {
      * Staff (SAO, ADM, admin): list online applications.
      */
     public function adminIndex() {
+        if ($this->redirectDuplicateRenewableListUri()) {
+            return;
+        }
         if (!isset($_SESSION['user_id'])) {
             $this->redirect('login');
             return;
@@ -2234,12 +2637,15 @@ class StudentApplicationController extends Controller {
         $activeView = $viewRaw === 'dashboard' ? 'dashboard' : 'table';
 
         $perPage = 20;
-        $dashboardStats = $model->getDashboardStats($filterLevel, $filterDeptId, $filterCourseId, $excludeNicDrafts, null, $filterPriority, $filterLanguage, $choiceFilters);
+        $listStream = $this->staffApplicationsListStream();
+        $listRoute = $this->staffApplicationsListRoute();
+        $isRenewableList = $listStream === 'renewable';
+        $dashboardStats = $model->getDashboardStats($filterLevel, $filterDeptId, $filterCourseId, $excludeNicDrafts, null, $filterPriority, $filterLanguage, $choiceFilters, $listStream);
 
         if ($activeView === 'table') {
-            $countNew = $model->countListForAdmin('new', $filterLevel, $filterDeptId, $filterCourseId, $excludeNicDrafts, null, $filterPriority, $filterLanguage, $choiceFilters);
-            $countApproved = $model->countListForAdmin('approved', $filterLevel, $filterDeptId, $filterCourseId, $excludeNicDrafts, null, $filterPriority, $filterLanguage, $choiceFilters);
-            $countRejected = $model->countListForAdmin('rejected', $filterLevel, $filterDeptId, $filterCourseId, $excludeNicDrafts, null, $filterPriority, $filterLanguage, $choiceFilters);
+            $countNew = $model->countListForAdmin('new', $filterLevel, $filterDeptId, $filterCourseId, $excludeNicDrafts, null, $filterPriority, $filterLanguage, $choiceFilters, null, $listStream);
+            $countApproved = $model->countListForAdmin('approved', $filterLevel, $filterDeptId, $filterCourseId, $excludeNicDrafts, null, $filterPriority, $filterLanguage, $choiceFilters, null, $listStream);
+            $countRejected = $model->countListForAdmin('rejected', $filterLevel, $filterDeptId, $filterCourseId, $excludeNicDrafts, null, $filterPriority, $filterLanguage, $choiceFilters, null, $listStream);
             $maxPageNew = max(1, (int) ceil($countNew / $perPage));
             $maxPageApproved = max(1, (int) ceil($countApproved / $perPage));
             $maxPageRejected = max(1, (int) ceil($countRejected / $perPage));
@@ -2248,13 +2654,13 @@ class StudentApplicationController extends Controller {
             $pageRejected = max(1, min((int) $this->get('pr', 1), $maxPageRejected));
 
             $applicationsNew = $activeTab === 'new'
-                ? $model->getListPageForAdmin('new', $filterLevel, $pageNew, $perPage, $filterDeptId, $filterCourseId, $excludeNicDrafts, null, $filterPriority, $filterLanguage, $choiceFilters)
+                ? $model->getListPageForAdmin('new', $filterLevel, $pageNew, $perPage, $filterDeptId, $filterCourseId, $excludeNicDrafts, null, $filterPriority, $filterLanguage, $choiceFilters, null, $listStream)
                 : [];
             $applicationsApproved = $activeTab === 'approved'
-                ? $model->getListPageForAdmin('approved', $filterLevel, $pageApproved, $perPage, $filterDeptId, $filterCourseId, $excludeNicDrafts, null, $filterPriority, $filterLanguage, $choiceFilters)
+                ? $model->getListPageForAdmin('approved', $filterLevel, $pageApproved, $perPage, $filterDeptId, $filterCourseId, $excludeNicDrafts, null, $filterPriority, $filterLanguage, $choiceFilters, null, $listStream)
                 : [];
             $applicationsRejected = $activeTab === 'rejected'
-                ? $model->getListPageForAdmin('rejected', $filterLevel, $pageRejected, $perPage, $filterDeptId, $filterCourseId, $excludeNicDrafts, null, $filterPriority, $filterLanguage, $choiceFilters)
+                ? $model->getListPageForAdmin('rejected', $filterLevel, $pageRejected, $perPage, $filterDeptId, $filterCourseId, $excludeNicDrafts, null, $filterPriority, $filterLanguage, $choiceFilters, null, $listStream)
                 : [];
         } else {
             $countNew = 0;
@@ -2284,8 +2690,11 @@ class StudentApplicationController extends Controller {
         ];
 
         return $this->view('student_application/admin_index', [
-            'title' => 'Online applications',
-            'page' => 'student-applications',
+            'title' => $isRenewableList ? 'Renewable Energy applications' : 'Online applications',
+            'page' => $listRoute,
+            'list_route' => $listRoute,
+            'list_title' => $isRenewableList ? 'Renewable Energy applications' : 'Online applications',
+            'is_renewable_list' => $isRenewableList,
             'filter_level' => $filterLevel,
             'filter_department_id' => $filterDeptId,
             'filter_course_id' => $filterCourseId,
@@ -2293,7 +2702,7 @@ class StudentApplicationController extends Controller {
             'filter_choice_filters' => $choiceFilters,
             'filter_active_choices' => $activeChoices,
             'filter_language' => $filterLanguage,
-            'ajax_table_url' => rtrim(APP_URL, '/') . '/student-applications/ajax-table',
+            'ajax_table_url' => rtrim(APP_URL, '/') . '/' . $listRoute . '/ajax-table',
             'filter_departments' => [],
             'filter_courses' => $filterCoursesAll,
             'filter_courses_by_choice' => $filterCoursesByChoice,
@@ -2368,9 +2777,11 @@ class StudentApplicationController extends Controller {
 
         $this->redirectIfSaoCannotViewIncomplete($userModel, $uid, $app);
 
+        $listRoute = $this->staffApplicationsListRoute($app);
         return $this->view('student_application/admin_view', [
             'title' => 'Application #' . $id,
-            'page' => 'student-applications',
+            'page' => $listRoute,
+            'list_route' => $listRoute,
             'app' => $app,
             'can_delete' => $userModel->isAdminOrADM($uid),
             'can_edit' => $userModel->canEditOnlineStudentApplications($uid),
@@ -2469,9 +2880,11 @@ class StudentApplicationController extends Controller {
 
         $coursePrefsOld = $this->studentApplicationRowForApiJson($model, $app);
 
+        $listRoute = $this->staffApplicationsListRoute($app);
         return $this->view('student_application/admin_edit', [
             'title' => 'Edit application #' . $id,
-            'page' => 'student-applications',
+            'page' => $listRoute,
+            'list_route' => $listRoute,
             'app' => $app,
             'application_id' => $id,
             'course_prefs_old' => $coursePrefsOld,
@@ -2590,7 +3003,7 @@ class StudentApplicationController extends Controller {
         $_SESSION['message'] = $filesOk
             ? 'Application #' . $id . ' deleted.'
             : 'Application #' . $id . ' deleted, but some uploaded files could not be removed.';
-        $this->redirect('student-applications');
+        $this->redirect($this->staffApplicationsListRoute($app));
     }
 
     /**
@@ -2820,11 +3233,16 @@ class StudentApplicationController extends Controller {
         if ($raw === '') {
             return 'student-applications?tab=rejected';
         }
-        if (strpos($raw, 'student-applications') !== 0) {
+        if (strpos($raw, 'student-applications') !== 0 && strpos($raw, 'online-applications') !== 0 && strpos($raw, 'all-applications') !== 0 && strpos($raw, 'renewable-applications') !== 0) {
             return 'student-applications?tab=rejected';
         }
         if (preg_match('#[\r\n]#', $raw) || strpos($raw, '//') !== false) {
             return 'student-applications?tab=rejected';
+        }
+        if (strpos($raw, 'online-applications') === 0) {
+            $raw = 'student-applications' . substr($raw, strlen('online-applications'));
+        } elseif (strpos($raw, 'renewable-applications') === 0) {
+            $raw = 'student-applications' . substr($raw, strlen('renewable-applications'));
         }
         return $raw;
     }
@@ -3076,6 +3494,9 @@ class StudentApplicationController extends Controller {
      * Staff: download one dashboard breakdown card (courses, departments, etc.) as PDF.
      */
     public function adminExportDashboardPdf(): void {
+        if ($this->redirectDuplicateRenewableListUri()) {
+            return;
+        }
         if (!isset($_SESSION['user_id'])) {
             $this->redirect('login');
             return;
@@ -3124,7 +3545,7 @@ class StudentApplicationController extends Controller {
 
         $model = $this->model('StudentApplicationModel');
         $excludeNicDrafts = $this->staffStudentAppsExcludeNicDrafts($userModel, $uid);
-        $stats = $model->getDashboardStats($filterLevel, $filterDeptId, $filterCourseId, $excludeNicDrafts, null, $filterPriority, $filterLanguage, $choiceFilters);
+        $stats = $model->getDashboardStats($filterLevel, $filterDeptId, $filterCourseId, $excludeNicDrafts, null, $filterPriority, $filterLanguage, $choiceFilters, $this->staffApplicationsListStream());
 
         $prioLabels = [1 => '1st choice', 2 => '2nd choice', 3 => '3rd choice'];
         $rows = [];
@@ -3202,6 +3623,9 @@ class StudentApplicationController extends Controller {
     }
 
     public function adminExportExcel(): void {
+        if ($this->redirectDuplicateRenewableListUri()) {
+            return;
+        }
         if (!isset($_SESSION['user_id'])) {
             $this->redirect('login');
             return;
@@ -3253,7 +3677,7 @@ class StudentApplicationController extends Controller {
             error_log('StudentApplicationController::adminExportExcel autoload: ' . $e->getMessage());
             // Autoloader missing → fallback.
             $model = $this->model('StudentApplicationModel');
-            $rows = $model->getAllForStaffExport(null, null, null, null, $excludeNicDrafts, $exportNicRaw, 1, null, null, $exportNamePhoneRaw);
+            $rows = $model->getAllForStaffExport(null, null, null, null, $excludeNicDrafts, $exportNicRaw, 1, null, null, $exportNamePhoneRaw, $this->staffApplicationsListStream());
             $xlsFallback($rows, StudentApplicationModel::getStaffExportColumnOrder(), null, StudentApplicationModel::getStaffExportColumnLabels());
         }
 
@@ -3267,7 +3691,7 @@ class StudentApplicationController extends Controller {
         $exportPriority = $filters['priority'];
         $exportLanguage = $filters['language'];
         $choiceFilters = $filters['choice_filters'];
-        $rows = $model->getAllForStaffExport($exportStatus, $exportLevel, $exportDeptId, $exportCourseId, $excludeNicDrafts, $exportNicRaw, $exportPriority, $exportLanguage, $choiceFilters, $exportNamePhoneRaw);
+        $rows = $model->getAllForStaffExport($exportStatus, $exportLevel, $exportDeptId, $exportCourseId, $excludeNicDrafts, $exportNicRaw, $exportPriority, $exportLanguage, $choiceFilters, $exportNamePhoneRaw, $this->staffApplicationsListStream());
         $allCols = StudentApplicationModel::getStaffExportColumnOrder();
         $colLabels = StudentApplicationModel::getStaffExportColumnLabels();
         $colsParam = trim((string) $this->get('cols', ''));

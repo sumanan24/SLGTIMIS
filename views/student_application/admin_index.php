@@ -118,8 +118,11 @@ $esc = static function (string $s): string {
 };
 
 $appBase = rtrim(APP_URL, '/');
+$list_route = isset($list_route) && trim((string) $list_route) !== '' ? trim((string) $list_route) : 'student-applications';
+$list_title = isset($list_title) && trim((string) $list_title) !== '' ? trim((string) $list_title) : 'Online applications';
+$is_renewable_list = !empty($is_renewable_list);
 if ($ajax_table_url === '') {
-    $ajax_table_url = $appBase . '/student-applications/ajax-table';
+    $ajax_table_url = $appBase . '/' . $list_route . '/ajax-table';
 }
 $viewUrl = static function (int $id) use ($appBase, $esc): string {
     return $esc($appBase . '/student-applications/view?id=' . $id);
@@ -139,7 +142,7 @@ $formatSubmitted = static function (?string $createdAt) use ($esc): array {
     return ['order' => $esc($raw), 'display' => $esc($display)];
 };
 
-$listBase = $appBase . '/student-applications';
+$listBase = $appBase . '/' . $list_route;
 $appendChoiceQuery = static function (array $q, array $choices): array {
     unset($q['prio'], $q['dept'], $q['course'], $q['dept1'], $q['dept2'], $q['dept3']);
     foreach ([1, 2, 3] as $n) {
@@ -218,7 +221,7 @@ $listUrlFromParts = static function (array $q) use ($listBase, $esc): string {
     return $esc($listBase . '?' . http_build_query($q));
 };
 
-$excelBase = $appBase . '/student-applications/export-excel';
+$excelBase = $appBase . '/' . $list_route . '/export-excel';
 $excelUrl = static function (?string $status, ?string $level) use ($excelBase, $esc, $filter_choice_filters, $filter_language, $appendChoiceQuery): string {
     $q = [];
     if ($status === 'new' || $status === 'approved' || $status === 'rejected') {
@@ -235,7 +238,7 @@ $excelUrl = static function (?string $status, ?string $level) use ($excelBase, $
     return $esc($excelBase . ($qs !== '' ? '?' . $qs : ''));
 };
 
-$dashPdfBase = $appBase . '/student-applications/export-dashboard-pdf';
+$dashPdfBase = $appBase . '/' . $list_route . '/export-dashboard-pdf';
 $dashPdfUrl = static function (string $block, ?int $choice = null) use ($dashPdfBase, $esc, $filter_level, $filter_choice_filters, $filter_language, $appendChoiceQuery): string {
     $q = ['block' => $block];
     if ($choice !== null && in_array($choice, [1, 2, 3], true)) {
@@ -318,7 +321,7 @@ if ($ctxParts !== []) {
 <link rel="stylesheet" href="<?php echo $saAdminCss; ?>?v=27">
 <div class="sa-admin-page sa-student-apps-index container-fluid py-3 px-lg-4<?php echo $active_view === 'dashboard' ? ' sa-page-dashboard' : ''; ?>">
     <header class="sa-apps-page-header mb-4 pb-2 border-bottom<?php echo $active_view === 'dashboard' ? ' sa-apps-page-header--dash' : ''; ?>">
-        <h1 class="h4 mb-0 fw-semibold text-dark"><i class="fas fa-file-alt me-2 text-primary" aria-hidden="true"></i>Online applications</h1>
+        <h1 class="h4 mb-0 fw-semibold text-dark"><i class="fas fa-file-alt me-2 text-primary" aria-hidden="true"></i><?php echo $esc($list_title); ?></h1>
     </header>
 
     <section class="card shadow-sm border-0 sa-apps-card mb-4" aria-labelledby="sa-apps-viewnav-heading">
@@ -342,6 +345,7 @@ if ($ctxParts !== []) {
             </ul>
             <div class="d-flex flex-wrap align-items-end justify-content-between gap-3 px-3 py-3 border-top border-bottom sa-apps-toolbar bg-light">
                 <div class="d-flex flex-wrap align-items-end gap-3 gap-lg-4">
+                    <?php if (!$is_renewable_list): ?>
                     <div class="d-flex flex-column gap-1 sa-apps-filter-field">
                         <label for="saNvqLevelSelect" class="form-label small text-secondary text-uppercase mb-0 fw-semibold">NVQ level</label>
                         <select id="saNvqLevelSelect" class="form-select form-select-sm sa-nvq-level-select" data-sa-filter-nav="1" aria-label="Filter by NVQ level">
@@ -350,6 +354,7 @@ if ($ctxParts !== []) {
                             <option value="<?php echo $buildListUrl('05', $active_tab, 1, 1, 1); ?>"<?php echo $filter_level === '05' ? ' selected' : ''; ?>>Level 05</option>
                         </select>
                     </div>
+                    <?php endif; ?>
                     <?php
                     $filterCoursesList = $filter_courses;
                     if ($filterCoursesList === [] && isset($filter_courses_by_choice[1]) && is_array($filter_courses_by_choice[1])) {
@@ -364,7 +369,7 @@ if ($ctxParts !== []) {
                             $courseNameById[$mid] = function_exists('mb_strtolower') ? mb_strtolower($mname, 'UTF-8') : strtolower($mname);
                         }
                     }
-                    foreach ([1 => '1st choice course', 2 => '2nd choice course', 3 => '3rd choice course'] as $choiceN => $choiceLbl):
+                    foreach (($is_renewable_list ? [] : [1 => '1st choice course', 2 => '2nd choice course', 3 => '3rd choice course']) as $choiceN => $choiceLbl):
                         $slotCourse = isset($filter_choice_filters[$choiceN]['course_id'])
                             ? trim((string) $filter_choice_filters[$choiceN]['course_id'])
                             : '';
@@ -640,7 +645,7 @@ if ($ctxParts !== []) {
                  <?php if ($filter_language !== null && $filter_language !== ''): ?>data-sa-lang="<?php echo $esc($filter_language); ?>"<?php endif; ?>>
                 <?php
                 $ajax_pagination = true;
-                $rejection_reason_return_path = 'student-applications?' . http_build_query(
+                $rejection_reason_return_path = $list_route . '?' . http_build_query(
                     $makeListQuery($filter_level, 'rejected', $page_new, $page_approved, $page_rejected)
                 );
                 if ($update_reason_action === '') {

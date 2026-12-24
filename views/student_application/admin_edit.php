@@ -23,7 +23,8 @@ $esc = static function (string $s): string {
 };
 
 $base = rtrim(APP_URL, '/');
-$listUrl = $base . '/student-applications';
+$listRoute = isset($list_route) && trim((string) $list_route) !== '' ? trim((string) $list_route) : 'student-applications';
+$listUrl = $base . '/' . $listRoute;
 $viewUrl = $base . '/student-applications/view?id=' . $application_id;
 $formAction = $base . '/student-applications/edit?id=' . $application_id;
 $cols = StudentApplicationModel::getStaffEditableColumnNames();

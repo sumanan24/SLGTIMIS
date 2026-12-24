@@ -8,6 +8,50 @@ class StudentApplicationModel extends Model {
     private static $tableEnsured = false;
     private static $schemaMigrated = false;
 
+    /** NVQ levels stored on `application_level`. */
+    public const APPLICATION_LEVELS = ['04', '05'];
+
+    public static function isValidApplicationLevel(?string $level): bool {
+        return in_array(trim((string) $level), self::APPLICATION_LEVELS, true);
+    }
+
+    /**
+     * Staff Renewable Energy list: first-choice course is Renewable Energy.
+     * Second/third-choice Renewable Energy stays on the general applications list.
+     */
+    public static function sqlFirstChoiceIsRenewable(?string $tableAlias = 'sa'): string {
+        $alias = trim((string) $tableAlias);
+        $prefix = $alias !== '' ? '`' . str_replace('`', '', $alias) . '`.' : '';
+        $col = $prefix . '`course_priority_1`';
+        return '(LOWER(TRIM(IFNULL(' . $col . ',\'\'))) LIKE \'%renewable energy%\''
+            . ' OR UPPER(TRIM(IFNULL(' . $col . ',\'\'))) IN (\'5REG\',\'5REN\',\'6REN\'))';
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     */
+    public static function rowIsRenewableStaffList(array $row): bool {
+        $c1 = trim((string) ($row['course_priority_1'] ?? ''));
+        if ($c1 === '') {
+            return false;
+        }
+        if (in_array(strtoupper($c1), ['5REG', '5REN', '6REN'], true)) {
+            return true;
+        }
+        return stripos($c1, 'renewable energy') !== false;
+    }
+
+    private function adminStreamFilterSql(?string $stream, string $alias = 'sa'): string {
+        $stream = strtolower(trim((string) $stream));
+        if ($stream === 'renewable') {
+            return ' AND ' . self::sqlFirstChoiceIsRenewable($alias);
+        }
+        if ($stream === 'general') {
+            return ' AND NOT ' . self::sqlFirstChoiceIsRenewable($alias);
+        }
+        return '';
+    }
+
     /**
      * Staff detail view — must match `student_applications` columns (same order as reporting SELECT).
      */
@@ -135,6 +179,24 @@ class StudentApplicationModel extends Model {
      *
      * @param string|null $tableAlias `sa` or null for bare column names (no alias)
      */
+    private function sqlStaffListPredicateForStream(?string $stream, ?string $tableAlias): string {
+        if (strtolower(trim((string) $stream)) === 'renewable') {
+            return self::sqlStaffSubmittedNamePredicate($tableAlias);
+        }
+        return self::sqlStaffAffairsListPredicate($tableAlias);
+    }
+
+    private static function sqlStaffSubmittedNamePredicate(?string $tableAlias): string {
+        $col = static function (string $name) use ($tableAlias): string {
+            if ($tableAlias === null || $tableAlias === '') {
+                return '`' . $name . '`';
+            }
+            return '`' . $tableAlias . '`.`' . $name . '`';
+        };
+        $ph = addslashes(self::DRAFT_FULL_NAME_PLACEHOLDER);
+        return 'TRIM(' . $col('student_full_name') . ") <> '' AND " . $col('student_full_name') . " <> '{$ph}'";
+    }
+
     private static function sqlStaffAffairsListPredicate(?string $tableAlias): string {
         $col = static function (string $name) use ($tableAlias): string {
             if ($tableAlias === null || $tableAlias === '') {
@@ -236,7 +298,7 @@ class StudentApplicationModel extends Model {
                 $conn->query("ALTER TABLE `student_applications` ADD COLUMN `rejection_reason` TEXT DEFAULT NULL COMMENT 'Required when staff reject; cleared on approve' AFTER `status`");
             }
 
-            // Same as /level05application/: NIC and email are unique per `application_level` (04 vs 05), not globally.
+            // Same as /level05application/: keep application_level and lookup indexes.
             // Level 04 hits this model only; without this call, older DBs may keep a single-column NIC unique.
             $helperPath = BASE_PATH . DIRECTORY_SEPARATOR . 'level05application' . DIRECTORY_SEPARATOR . 'helpers.php';
             if (is_readable($helperPath)) {
@@ -245,10 +307,38 @@ class StudentApplicationModel extends Model {
                     l05_migrate_student_applications_schema($conn);
                 }
             }
+
+            // Renewable Energy may be applied more than once, and alongside another Level 04 course.
+            $this->dropUniqueIndexIfPresent($conn, 'uq_nic_level');
+            $this->dropUniqueIndexIfPresent($conn, 'uq_email_level');
+            $this->addIndexIfMissing($conn, 'idx_nic_level', 'ALTER TABLE `student_applications` ADD KEY `idx_nic_level` (`student_nic`, `application_level`)');
+            $this->addIndexIfMissing($conn, 'idx_email_level', 'ALTER TABLE `student_applications` ADD KEY `idx_email_level` (`student_email`, `application_level`)');
         } catch (Throwable $e) {
             error_log('StudentApplicationModel::migrateSchema: ' . $e->getMessage());
         }
         self::$schemaMigrated = true;
+    }
+
+    private function dropUniqueIndexIfPresent(mysqli $conn, string $keyName): void {
+        $ix = $conn->query("SHOW INDEX FROM `student_applications` WHERE Key_name = '" . $conn->real_escape_string($keyName) . "'");
+        $has = $ix && $ix->num_rows > 0;
+        if ($ix) {
+            $ix->free();
+        }
+        if ($has) {
+            $conn->query('ALTER TABLE `student_applications` DROP INDEX `' . str_replace('`', '``', $keyName) . '`');
+        }
+    }
+
+    private function addIndexIfMissing(mysqli $conn, string $keyName, string $alterSql): void {
+        $ix = $conn->query("SHOW INDEX FROM `student_applications` WHERE Key_name = '" . $conn->real_escape_string($keyName) . "'");
+        $missing = $ix && $ix->num_rows === 0;
+        if ($ix) {
+            $ix->free();
+        }
+        if ($missing) {
+            $conn->query($alterSql);
+        }
     }
 
     public function setStatus(int $id, string $status): bool {
@@ -393,10 +483,10 @@ class StudentApplicationModel extends Model {
         switch ($col) {
             case 'application_level':
                 if ($s === '') {
-                    $fb = in_array($prevStr, ['04', '05'], true) ? $prevStr : '05';
+                    $fb = self::isValidApplicationLevel($prevStr) ? $prevStr : '05';
                     return [true, $fb, ''];
                 }
-                if (!in_array($s, ['04', '05'], true)) {
+                if (!self::isValidApplicationLevel($s)) {
                     return [false, null, 'NVQ level must be 04 or 05.'];
                 }
                 return [true, $s, ''];
@@ -904,7 +994,7 @@ class StudentApplicationModel extends Model {
      *
      * @param array<int, array{dept_id?:?string, course_id?:?string}>|null $choiceFilters
      */
-    public function countListForAdmin(string $status, ?string $level = null, ?string $departmentId = null, ?string $courseId = null, bool $onlySubmittedForStaff = false, ?string $nicFilterRaw = null, int $coursePriority = 1, ?string $languageFilter = null, ?array $choiceFilters = null, ?string $namePhoneFilterRaw = null): int {
+    public function countListForAdmin(string $status, ?string $level = null, ?string $departmentId = null, ?string $courseId = null, bool $onlySubmittedForStaff = false, ?string $nicFilterRaw = null, int $coursePriority = 1, ?string $languageFilter = null, ?array $choiceFilters = null, ?string $namePhoneFilterRaw = null, ?string $stream = null): int {
         $this->ensureTable();
         $this->migrateSchema();
         if (!in_array($status, ['new', 'approved', 'rejected'], true)) {
@@ -914,7 +1004,7 @@ class StudentApplicationModel extends Model {
         $sql = "SELECT COUNT(*) AS `c` FROM `{$this->table}` `sa` {$frag['join']} WHERE `sa`.`status` = ?";
         $types = 's';
         $params = [$status];
-        if ($level !== null && $level !== '' && in_array($level, ['04', '05'], true)) {
+        if ($level !== null && $level !== '' && self::isValidApplicationLevel($level)) {
             $sql .= ' AND `sa`.`application_level` = ?';
             $types .= 's';
             $params[] = $level;
@@ -942,8 +1032,9 @@ class StudentApplicationModel extends Model {
         foreach ($langFrag['params'] as $p) {
             $params[] = $p;
         }
+        $sql .= $this->adminStreamFilterSql($stream, 'sa');
         if ($onlySubmittedForStaff) {
-            $sql .= ' AND (' . self::sqlStaffAffairsListPredicate('sa') . ')';
+            $sql .= ' AND (' . $this->sqlStaffListPredicateForStream($stream, 'sa') . ')';
         }
         $stmt = $this->db->prepare($sql);
         if (!$stmt) {
@@ -969,7 +1060,7 @@ class StudentApplicationModel extends Model {
      * @param array<int, array{dept_id?:?string, course_id?:?string}>|null $choiceFilters
      * @return list<array<string, mixed>>
      */
-    public function getListPageForAdmin(string $status, ?string $level, int $page, int $perPage, ?string $departmentId = null, ?string $courseId = null, bool $onlySubmittedForStaff = false, ?string $nicFilterRaw = null, int $coursePriority = 1, ?string $languageFilter = null, ?array $choiceFilters = null, ?string $namePhoneFilterRaw = null): array {
+    public function getListPageForAdmin(string $status, ?string $level, int $page, int $perPage, ?string $departmentId = null, ?string $courseId = null, bool $onlySubmittedForStaff = false, ?string $nicFilterRaw = null, int $coursePriority = 1, ?string $languageFilter = null, ?array $choiceFilters = null, ?string $namePhoneFilterRaw = null, ?string $stream = null): array {
         $this->ensureTable();
         $this->migrateSchema();
         if (!in_array($status, ['new', 'approved', 'rejected'], true)) {
@@ -983,7 +1074,7 @@ class StudentApplicationModel extends Model {
         $sql = 'SELECT ' . self::APPLICATION_LIST_SELECT . " FROM `{$this->table}` `sa` {$frag['join']} WHERE `sa`.`status` = ?";
         $types = 's';
         $params = [$status];
-        if ($level !== null && $level !== '' && in_array($level, ['04', '05'], true)) {
+        if ($level !== null && $level !== '' && self::isValidApplicationLevel($level)) {
             $sql .= ' AND `sa`.`application_level` = ?';
             $types .= 's';
             $params[] = $level;
@@ -1011,8 +1102,9 @@ class StudentApplicationModel extends Model {
         foreach ($langFrag['params'] as $p) {
             $params[] = $p;
         }
+        $sql .= $this->adminStreamFilterSql($stream, 'sa');
         if ($onlySubmittedForStaff) {
-            $sql .= ' AND (' . self::sqlStaffAffairsListPredicate('sa') . ')';
+            $sql .= ' AND (' . $this->sqlStaffListPredicateForStream($stream, 'sa') . ')';
         }
         $sql .= ' ORDER BY `sa`.`created_at` DESC LIMIT ? OFFSET ?';
         $types .= 'ii';
@@ -1060,7 +1152,7 @@ class StudentApplicationModel extends Model {
             . "WHERE TRIM(IFNULL(d.`department_name`,'')) <> ''";
         $types = '';
         $params = [];
-        if ($level !== null && $level !== '' && in_array($level, ['04', '05'], true)) {
+        if ($level !== null && $level !== '' && self::isValidApplicationLevel($level)) {
             $sql .= ' AND sa.`application_level` = ?';
             $types = 's';
             $params[] = $level;
@@ -1122,7 +1214,7 @@ class StudentApplicationModel extends Model {
         $sql = "SELECT DISTINCT c.`course_id`, c.`course_name` FROM `{$t}` sa {$joinC} WHERE TRIM(IFNULL(c.`course_name`,'')) <> ''";
         $types = '';
         $params = [];
-        if ($level !== null && $level !== '' && in_array($level, ['04', '05'], true)) {
+        if ($level !== null && $level !== '' && self::isValidApplicationLevel($level)) {
             $sql .= ' AND sa.`application_level` = ?';
             $types .= 's';
             $params[] = $level;
@@ -1198,10 +1290,136 @@ class StudentApplicationModel extends Model {
         $this->ensureTable();
         $this->migrateSchema();
         $nic = strtoupper(preg_replace('/\s+|-|_/', '', trim($nic)));
-        if (!preg_match('/^(\d{9}[VX]|\d{12})$/', $nic) || !in_array($level, ['04', '05'], true)) {
+        if (!preg_match('/^(\d{9}[VX]|\d{12})$/', $nic) || !self::isValidApplicationLevel($level)) {
             return null;
         }
-        $sql = 'SELECT ' . self::APPLICATION_DETAIL_SELECT . " FROM `{$this->table}` WHERE `student_nic` = ? AND `application_level` = ? LIMIT 1";
+        $sql = 'SELECT ' . self::APPLICATION_DETAIL_SELECT . " FROM `{$this->table}` WHERE `student_nic` = ? AND `application_level` = ? ORDER BY `application_id` DESC LIMIT 1";
+        $stmt = $this->db->prepare($sql);
+        if (!$stmt) {
+            return null;
+        }
+        $stmt->bind_param('ss', $nic, $level);
+        $stmt->execute();
+        $result = $stmt->get_result();
+        $row = $result ? $result->fetch_assoc() : null;
+        $stmt->close();
+        return $row ?: null;
+    }
+
+    /**
+     * Latest Level 04/05 row for this NIC whose first choice is not Renewable Energy.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function findLatestGeneralByNicAndLevel(string $nic, string $level): ?array {
+        return $this->findLatestByNicLevelStream($nic, $level, 'general');
+    }
+
+    /**
+     * Latest Renewable Energy first-choice row for this NIC.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function findLatestRenewableByNic(string $nic): ?array {
+        return $this->findLatestByNicLevelStream($nic, '04', 'renewable');
+    }
+
+    /**
+     * Best existing row to copy personal details from when a NIC starts another Renewable Energy application.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function findLatestPrefillSourceByNic(string $nic): ?array {
+        $renewable = $this->findLatestRenewableByNic($nic);
+        if ($renewable !== null) {
+            return $renewable;
+        }
+        $general = $this->findLatestGeneralByNicAndLevel($nic, '04');
+        if ($general !== null) {
+            return $general;
+        }
+        return $this->findByNicAndLevel($nic, '04');
+    }
+
+    /**
+     * Another general (non-renewable) application already using this email at the same level.
+     */
+    public function generalEmailTaken(string $email, string $level, int $excludeApplicationId = 0): bool {
+        $this->ensureTable();
+        $this->migrateSchema();
+        $email = trim($email);
+        if ($email === '' || !self::isValidApplicationLevel($level)) {
+            return false;
+        }
+        $sql = 'SELECT `application_id` FROM `' . $this->table . '` WHERE `student_email` = ? AND `application_level` = ? AND NOT '
+            . self::sqlFirstChoiceIsRenewable('') . ' AND `application_id` <> ? LIMIT 1';
+        $stmt = $this->db->prepare($sql);
+        if (!$stmt) {
+            return false;
+        }
+        $stmt->bind_param('ssi', $email, $level, $excludeApplicationId);
+        $stmt->execute();
+        $result = $stmt->get_result();
+        $row = $result ? $result->fetch_assoc() : null;
+        $stmt->close();
+        return is_array($row);
+    }
+
+    /**
+     * Copy personal, qualification, and document fields onto a new Renewable Energy draft.
+     *
+     * @param array<string, mixed> $source
+     */
+    public function copyPrefillOntoRenewableDraft(int $newApplicationId, array $source): bool {
+        if ($newApplicationId < 1) {
+            return false;
+        }
+        $cols = [
+            'student_title', 'student_full_name', 'student_initial_name', 'student_gender', 'student_civil_status',
+            'student_email', 'student_phone', 'student_whatsapp', 'student_dob',
+            'student_language', 'student_religion', 'student_blood_group', 'student_address', 'student_zip_code',
+            'student_district', 'student_province',
+            'ol_index_number', 'ol_exam_year',
+            'ol_subject_name_01', 'ol_subject_01_marks', 'ol_subject_name_02', 'ol_subject_02_marks',
+            'ol_subject_name_03', 'ol_subject_03_marks', 'ol_subject_name_04', 'ol_subject_04_marks',
+            'ol_subject_name_05', 'ol_subject_05_marks', 'ol_subject_name_06', 'ol_subject_06_marks',
+            'ol_subject_name_07', 'ol_subject_07_marks', 'ol_subject_name_08', 'ol_subject_08_marks',
+            'ol_subject_name_09', 'ol_subject_09_marks',
+            'al_index_number', 'al_exam_year', 'al_stream',
+            'al_subject_name_01', 'al_subject_01_marks', 'al_subject_name_02', 'al_subject_02_marks',
+            'al_subject_name_03', 'al_subject_03_marks',
+            'nvq_level', 'nvq_course_name', 'nvq_institute_name', 'nvq_year_completed',
+            'nic_document_path', 'birth_certificate_path', 'ol_certificate_path', 'al_certificate_path', 'nvq_certificate_path',
+            'bank_receipt_path',
+        ];
+        $data = [];
+        foreach ($cols as $col) {
+            if (!array_key_exists($col, $source)) {
+                continue;
+            }
+            $val = $source[$col];
+            $data[$col] = ($val === null || $val === '') ? null : $val;
+        }
+        if ($data === []) {
+            return true;
+        }
+        $sqlErr = null;
+        return $this->update($newApplicationId, $data, $sqlErr);
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function findLatestByNicLevelStream(string $nic, string $level, string $stream): ?array {
+        $this->ensureTable();
+        $this->migrateSchema();
+        $nic = strtoupper(preg_replace('/\s+|-|_/', '', trim($nic)));
+        if (!preg_match('/^(\d{9}[VX]|\d{12})$/', $nic) || !self::isValidApplicationLevel($level)) {
+            return null;
+        }
+        $sql = 'SELECT ' . self::APPLICATION_DETAIL_SELECT . " FROM `{$this->table}` WHERE `student_nic` = ? AND `application_level` = ?"
+            . $this->adminStreamFilterSql($stream, '')
+            . ' ORDER BY `application_id` DESC LIMIT 1';
         $stmt = $this->db->prepare($sql);
         if (!$stmt) {
             return null;
@@ -1227,7 +1445,7 @@ class StudentApplicationModel extends Model {
         if ($want === '') {
             return [];
         }
-        $levels = array_values(array_filter($levels, static fn($lv): bool => in_array($lv, ['04', '05'], true)));
+        $levels = array_values(array_filter($levels, static fn($lv): bool => self::isValidApplicationLevel($lv)));
         if ($levels === []) {
             return [];
         }
@@ -1750,7 +1968,7 @@ class StudentApplicationModel extends Model {
     /**
      * @param array<int, array{dept_id?:?string, course_id?:?string}>|null $choiceFilters
      */
-    public function getDashboardStats(?string $level = null, ?string $departmentId = null, ?string $courseId = null, bool $onlySubmittedForStaff = false, ?string $nicFilterRaw = null, int $coursePriority = 1, ?string $languageFilter = null, ?array $choiceFilters = null): array {
+    public function getDashboardStats(?string $level = null, ?string $departmentId = null, ?string $courseId = null, bool $onlySubmittedForStaff = false, ?string $nicFilterRaw = null, int $coursePriority = 1, ?string $languageFilter = null, ?array $choiceFilters = null, ?string $stream = null): array {
         $this->ensureTable();
         $this->migrateSchema();
         $coursePriority = $this->normalizeCoursePriority($coursePriority);
@@ -1777,7 +1995,7 @@ class StudentApplicationModel extends Model {
         $levelPart = '';
         $filterTypes = '';
         $filterParams = [];
-        if ($level !== null && $level !== '' && in_array($level, ['04', '05'], true)) {
+        if ($level !== null && $level !== '' && self::isValidApplicationLevel($level)) {
             $levelPart = ' AND sa.`application_level` = ?';
             $filterTypes .= 's';
             $filterParams[] = $level;
@@ -1799,10 +2017,12 @@ class StudentApplicationModel extends Model {
         foreach ($langPart['params'] as $lp) {
             $filterParams[] = $lp;
         }
+        $streamSql = $this->adminStreamFilterSql($stream, 'sa');
+        $filterTail .= $streamSql;
         if ($onlySubmittedForStaff) {
-            $filterTail .= ' AND (' . self::sqlStaffAffairsListPredicate('sa') . ')';
+            $filterTail .= ' AND (' . $this->sqlStaffListPredicateForStream($stream, 'sa') . ')';
         }
-        $filtered = ($levelPart !== '' || $existsPart['sql'] !== '' || $nicPart['sql'] !== '' || $langPart['sql'] !== '');
+        $filtered = ($levelPart !== '' || $existsPart['sql'] !== '' || $nicPart['sql'] !== '' || $langPart['sql'] !== '' || $streamSql !== '');
 
         $db = $this->db;
         $self = $this;
@@ -2039,7 +2259,7 @@ class StudentApplicationModel extends Model {
      * @param array<int, array{dept_id?:?string, course_id?:?string}>|null $choiceFilters optional multi-choice AND filters
      * @return list<array<string, mixed>>
      */
-    public function getAllForStaffExport(?string $status = null, ?string $level = null, ?string $departmentId = null, ?string $courseId = null, bool $onlySubmittedForStaff = false, ?string $nicFilterRaw = null, int $coursePriority = 1, ?string $languageFilter = null, ?array $choiceFilters = null, ?string $namePhoneFilterRaw = null): array {
+    public function getAllForStaffExport(?string $status = null, ?string $level = null, ?string $departmentId = null, ?string $courseId = null, bool $onlySubmittedForStaff = false, ?string $nicFilterRaw = null, int $coursePriority = 1, ?string $languageFilter = null, ?array $choiceFilters = null, ?string $namePhoneFilterRaw = null, ?string $stream = null): array {
         $this->ensureTable();
         $this->migrateSchema();
         $conn = $this->db->getConnection();
@@ -2088,7 +2308,7 @@ class StudentApplicationModel extends Model {
             $types .= 's';
             $params[] = $status;
         }
-        if ($level !== null && $level !== '' && in_array($level, ['04', '05'], true)) {
+        if ($level !== null && $level !== '' && self::isValidApplicationLevel($level)) {
             $sql .= ' AND sa.`application_level` = ?';
             $types .= 's';
             $params[] = $level;
@@ -2100,7 +2320,7 @@ class StudentApplicationModel extends Model {
             $params[] = $ep;
         }
         if ($onlySubmittedForStaff) {
-            $sql .= ' AND (' . self::sqlStaffAffairsListPredicate('sa') . ')';
+            $sql .= ' AND (' . $this->sqlStaffListPredicateForStream($stream, 'sa') . ')';
         }
         $nicFrag = $this->adminNicFilterPartsFromRaw($nicFilterRaw);
         $sql .= $nicFrag['sql'];
@@ -2120,6 +2340,7 @@ class StudentApplicationModel extends Model {
         foreach ($langFrag['params'] as $p) {
             $params[] = $p;
         }
+        $sql .= $this->adminStreamFilterSql($stream, 'sa');
         $sql .= ' ORDER BY sa.`created_at` DESC';
 
         if ($types === '') {

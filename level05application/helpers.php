@@ -122,33 +122,27 @@ function l05_migrate_student_applications_schema(mysqli $conn): void {
             }
         }
 
-        // NIC/email unique per application level (04 vs 05). Drop legacy single-column uniques if they block `uq_*`.
-        $ixNicLevel = $conn->query("SHOW INDEX FROM `student_applications` WHERE Key_name = 'uq_nic_level'");
-        $hasNicLevel = $ixNicLevel && $ixNicLevel->num_rows > 0;
-        if ($ixNicLevel) {
-            $ixNicLevel->free();
-        }
-        if (!$hasNicLevel) {
-            foreach (['student_nic', 'student_email'] as $idx) {
-                try {
-                    $idxEsc = str_replace('`', '``', $idx);
-                    $ix = $conn->query("SHOW INDEX FROM `student_applications` WHERE Key_name = '" . $conn->real_escape_string($idx) . "'");
-                    if ($ix && $ix->num_rows > 0) {
-                        $ix->free();
-                        $conn->query("ALTER TABLE `student_applications` DROP INDEX `" . $idxEsc . "`");
-                    } elseif ($ix) {
-                        $ix->free();
-                    }
-                } catch (Throwable $e) {
-                    error_log('l05_migrate: drop index ' . $idx . ': ' . $e->getMessage());
+        // Drop legacy single-column uniques and the old NIC/email+level uniques.
+        // Renewable Energy applications may share a NIC or email with another Level 04 row.
+        foreach (['student_nic', 'student_email', 'uq_nic_level', 'uq_email_level'] as $idx) {
+            try {
+                $idxEsc = str_replace('`', '``', $idx);
+                $ix = $conn->query("SHOW INDEX FROM `student_applications` WHERE Key_name = '" . $conn->real_escape_string($idx) . "'");
+                if ($ix && $ix->num_rows > 0) {
+                    $ix->free();
+                    $conn->query("ALTER TABLE `student_applications` DROP INDEX `" . $idxEsc . "`");
+                } elseif ($ix) {
+                    $ix->free();
                 }
+            } catch (Throwable $e) {
+                error_log('l05_migrate: drop index ' . $idx . ': ' . $e->getMessage());
             }
         }
 
         foreach (
             [
-                'uq_nic_level' => 'ALTER TABLE `student_applications` ADD UNIQUE KEY `uq_nic_level` (`student_nic`, `application_level`)',
-                'uq_email_level' => 'ALTER TABLE `student_applications` ADD UNIQUE KEY `uq_email_level` (`student_email`, `application_level`)',
+                'idx_nic_level' => 'ALTER TABLE `student_applications` ADD KEY `idx_nic_level` (`student_nic`, `application_level`)',
+                'idx_email_level' => 'ALTER TABLE `student_applications` ADD KEY `idx_email_level` (`student_email`, `application_level`)',
                 'idx_level_created' => 'ALTER TABLE `student_applications` ADD KEY `idx_level_created` (`application_level`, `created_at`)',
             ] as $keyName => $alterSql
         ) {
@@ -277,7 +271,7 @@ function l05_fetch_application_by_nic_level(mysqli $conn, string $nic, string $l
     $cols = l05_select_application_columns_sql();
     $sql = 'SELECT ' . $cols . ' FROM `student_applications` WHERE `student_nic` = \''
         . $conn->real_escape_string($nic) . '\' AND `application_level` = \''
-        . $conn->real_escape_string($level) . '\' LIMIT 1';
+        . $conn->real_escape_string($level) . '\' ORDER BY `application_id` DESC LIMIT 1';
     $res = $conn->query($sql);
     if ($res === false) {
         throw new RuntimeException($conn->error);

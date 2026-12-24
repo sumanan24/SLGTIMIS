@@ -19,6 +19,7 @@ return [
 
     'application_description_04' => 'SLGTI online application for NVQ Level 04 programs. Apply to the Sri Lanka German Training Institute (SLGTI) — official 2026 student application form.',
     'application_description_05' => 'SLGTI online application for NVQ Level 05 programs. Apply to the Sri Lanka German Training Institute (SLGTI) — official 2026 student application form.',
+    'application_description_renewable' => 'SLGTI online application for the Renewable Energy course at NVQ Level 04.',
     'application_keywords' => 'SLGTI apply online, SLGTI application 2026, SLGTI Level 04, SLGTI Level 05, SLGTI NVQ, SLGTI courses, Sri Lanka German Training Institute application',
 
     'verify_description' => 'SLGTI student ID verification — confirm enrolment status at the Sri Lanka German Training Institute (SLGTI).',

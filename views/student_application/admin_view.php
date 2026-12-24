@@ -114,9 +114,10 @@ $editUrl = rtrim(APP_URL, '/') . '/student-applications/edit?id=' . $appId;
 $updateReasonAction = rtrim(APP_URL, '/') . '/student-applications/update-rejection-reason';
 $st = strtolower(trim((string) ($app['status'] ?? 'new')));
 $rejectionReason = trim((string) ($app['rejection_reason'] ?? ''));
+$listRoute = isset($list_route) && trim((string) $list_route) !== '' ? trim((string) $list_route) : 'student-applications';
 $listUrl = $st === 'rejected'
-    ? rtrim(APP_URL, '/') . '/student-applications?tab=rejected'
-    : rtrim(APP_URL, '/') . '/student-applications?tab=new';
+    ? rtrim(APP_URL, '/') . '/' . $listRoute . '?tab=rejected'
+    : rtrim(APP_URL, '/') . '/' . $listRoute . '?tab=new';
 /** @var bool $can_edit ADM / system admin */
 $can_edit = (bool) ($can_edit ?? false);
 ?>
@@ -219,7 +220,7 @@ $can_edit = (bool) ($can_edit ?? false);
                 <?php if ($rejectionReason !== ''): ?>
                 <div class="sa-rejection-reason-body mb-0"><?php echo nl2br($esc($rejectionReason)); ?></div>
                 <?php else: ?>
-                <p class="mb-0 text-danger-emphasis"><em>No reason was recorded.</em> Add one below or from the <a href="<?php echo $esc(rtrim(APP_URL, '/') . '/student-applications?tab=rejected'); ?>" class="alert-link">Rejected</a> applications list.</p>
+                <p class="mb-0 text-danger-emphasis"><em>No reason was recorded.</em> Add one below or from the <a href="<?php echo $esc(rtrim(APP_URL, '/') . '/' . $listRoute . '?tab=rejected'); ?>" class="alert-link">Rejected</a> applications list.</p>
                 <?php endif; ?>
             </div>
             <?php if ($can_decide): ?>
