@@ -38,36 +38,357 @@ $dobMin = $today->modify('-90 years')->format('Y-m-d');
 ?>
 
 <style>
-  :root { --wiz-brand: #0c4a6e; --wiz-accent: #0369a1; }
-  .wiz-card { border-radius: 16px; border: 0; box-shadow: 0 12px 40px rgba(12, 74, 110, 0.12); }
-  .wiz-header { border-bottom: 3px solid var(--wiz-accent); padding-bottom: 1rem; }
-  .step-pills { display: flex; flex-wrap: wrap; gap: 0.35rem; justify-content: center; margin: 0.75rem 0 1.25rem; }
+  .re-app {
+    --re-navy: #0b2545;
+    --re-navy-2: #163a66;
+    --re-ink: #1e293b;
+    --re-muted: #64748b;
+    --re-line: #dbe4f0;
+    --re-soft: #f5f8fd;
+    --re-accent: #1d4ed8;
+    --re-ok: #166534;
+    color: var(--re-ink);
+  }
+  .re-app .wiz-card {
+    border: 1px solid var(--re-line);
+    border-radius: 1rem;
+    overflow: hidden;
+    background: #fff;
+    box-shadow: 0 18px 48px rgba(11, 37, 69, 0.08);
+  }
+  .re-app .wiz-card:hover { box-shadow: 0 18px 48px rgba(11, 37, 69, 0.08); }
+  .re-hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 1rem 1.25rem;
+    align-items: start;
+    padding: 1.35rem 1.5rem 1.25rem;
+    background: linear-gradient(155deg, #0b2545 0%, #123a66 58%, #0f4c81 100%);
+    color: #fff;
+  }
+  .re-kicker {
+    margin: 0 0 0.35rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #bfdbfe;
+  }
+  .re-hero h1 {
+    margin: 0;
+    font-size: clamp(1.2rem, 2.4vw, 1.55rem);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.25;
+    color: #fff;
+  }
+  .re-hero-sub {
+    margin: 0.45rem 0 0;
+    max-width: 38rem;
+    font-size: 0.9rem;
+    line-height: 1.5;
+    color: rgba(255, 255, 255, 0.86);
+  }
+  .re-level {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.4rem 0.75rem;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    color: #fff;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    width: fit-content;
+    justify-self: start;
+  }
+  .re-body { padding: 1.15rem 1.5rem 1.4rem; }
+  .step-pills {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 0.35rem;
+    margin: 0 0 1.25rem;
+    padding: 0.55rem;
+    background: var(--re-soft);
+    border: 1px solid var(--re-line);
+    border-radius: 0.75rem;
+  }
   .step-pill {
-    display: flex; flex-direction: column; align-items: center; padding: 0.4rem 0.5rem; border-radius: 10px;
-    font-size: 0.65rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.03em;
-    color: var(--wiz-brand); opacity: 0.4; transition: opacity 0.2s, background 0.2s; min-width: 3.6rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.28rem;
+    min-height: 3.55rem;
+    padding: 0.4rem 0.25rem;
+    border-radius: 0.55rem;
+    color: var(--re-muted);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    text-align: center;
+    line-height: 1.15;
   }
-  .step-pill.active { opacity: 1; background: #e0f2fe; }
-  .step-pill.done { opacity: 0.75; }
+  .step-pill.active {
+    background: #fff;
+    color: var(--re-navy);
+    box-shadow: 0 1px 2px rgba(11, 37, 69, 0.08);
+  }
+  .step-pill.done { color: var(--re-navy); }
   .step-num {
-    width: 1.55rem; height: 1.55rem; border-radius: 50%; background: var(--wiz-brand); color: #fff;
-    display: flex; align-items: center; justify-content: center; font-size: 0.75rem; margin-bottom: 0.12rem;
+    width: 1.55rem;
+    height: 1.55rem;
+    border-radius: 50%;
+    background: #cbd5e1;
+    color: #fff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.72rem;
+    font-weight: 700;
   }
-  .step-pill.active .step-num { background: var(--wiz-accent); }
-  .wiz-pane { display: none; animation: fadeIn 0.25s ease; }
+  .step-pill.active .step-num { background: var(--re-navy); }
+  .step-pill.done .step-num { background: #1d4ed8; }
+  .wiz-pane { display: none; animation: reFade 0.22s ease; }
   .wiz-pane.show { display: block; }
-  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
-  .l05-exam-card { border-radius: 12px; overflow: hidden; border: 1px solid #e2e8f0; background: #fff; }
-  .l05-exam-card .card-header { border-bottom: 1px solid #e2e8f0; background: #fff; }
-  .l05-exam-card.ol .card-header { background: linear-gradient(135deg, #eff6ff 0%, #e0f2fe 100%); }
-  .l05-exam-card.al .card-header { background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%); }
-  .l05-exam-card .card-header .l05-exam-title { color: #0f172a; font-weight: 700; font-size: 1.05rem; }
-  .l05-exam-card .card-header .l05-exam-sub { font-size: 0.82rem; color: #64748b; }
-  .l05-subject-slot { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 0.85rem 1rem; height: 100%; }
-  .l05-subject-slot .l05-slot-label { font-size: 0.68rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: #64748b; margin-bottom: 0.5rem; }
-  .l05-section-label { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #475569; margin-bottom: 0.75rem; }
-  .l05-course-pref-card { border-radius: 12px; border: 1px solid #e2e8f0; background: #fff; }
-  .l05-course-pref-card .l05-pref-badge { font-size: 0.68rem; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; color: #64748b; margin-bottom: 0.75rem; }
+  @keyframes reFade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+  .re-step-head { margin: 0 0 1rem; }
+  .re-step-kicker {
+    margin: 0 0 0.2rem;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--re-accent);
+  }
+  .re-step-head h2 {
+    margin: 0;
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: var(--re-navy);
+    letter-spacing: -0.015em;
+  }
+  .re-lead {
+    margin: 0.7rem 0 0;
+    color: #475569;
+    font-size: 0.92rem;
+    line-height: 1.55;
+  }
+  .re-lead + .re-lead { margin-top: 0.45rem; }
+  .re-req-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    gap: 0.85rem;
+    margin: 1.1rem 0 1.2rem;
+  }
+  .re-req-card {
+    height: 100%;
+    border: 1px solid var(--re-line);
+    border-radius: 0.75rem;
+    background: #fff;
+    padding: 0.95rem 1rem;
+  }
+  .re-req-card.pay { background: #f8fbff; }
+  .re-req-card h3 {
+    margin: 0 0 0.55rem;
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--re-navy);
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+  .re-req-card p { margin: 0; font-size: 0.86rem; line-height: 1.55; color: #334155; }
+  .re-req-card ul { margin: 0.35rem 0 0; padding-left: 1.1rem; }
+  .re-req-card li { margin: 0.22rem 0; font-size: 0.86rem; color: #334155; }
+  .re-nic-panel {
+    border: 1px solid var(--re-line);
+    border-radius: 0.75rem;
+    background: var(--re-soft);
+    padding: 1rem 1.05rem 1.05rem;
+  }
+  .re-app .form-label {
+    display: block;
+    margin-bottom: 0.32rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--re-muted);
+  }
+  .re-app .form-control,
+  .re-app .form-select {
+    min-height: 2.45rem;
+    border-color: #cfd9e6;
+    border-radius: 0.5rem;
+    font-size: 0.92rem;
+    color: var(--re-ink);
+  }
+  .re-app .form-control:focus,
+  .re-app .form-select:focus {
+    border-color: #93b4e0;
+    box-shadow: 0 0 0 0.2rem rgba(29, 78, 216, 0.12);
+  }
+  .re-app .form-control-lg { min-height: 2.85rem; font-size: 1.02rem; }
+  .re-app textarea.form-control { min-height: 6.2rem; }
+  .re-app .form-text { font-size: 0.78rem; color: var(--re-muted); }
+  .re-help {
+    margin: 0 0 1rem;
+    padding: 0.75rem 0.9rem;
+    border-radius: 0.6rem;
+    background: var(--re-soft);
+    border: 1px solid var(--re-line);
+    color: #475569;
+    font-size: 0.86rem;
+    line-height: 1.5;
+  }
+  .l05-exam-card { border-radius: 0.75rem; overflow: hidden; border: 1px solid var(--re-line); background: #fff; }
+  .l05-exam-card .card-header { border-bottom: 1px solid var(--re-line); background: var(--re-soft); }
+  .l05-exam-card.ol .card-header,
+  .l05-exam-card.al .card-header { background: var(--re-soft); }
+  .l05-exam-card .card-header .l05-exam-title { color: var(--re-navy); font-weight: 700; font-size: 1rem; }
+  .l05-exam-card .card-header .l05-exam-sub { font-size: 0.82rem; color: var(--re-muted); }
+  .l05-subject-slot { background: #fff; border: 1px solid var(--re-line); border-radius: 0.6rem; padding: 0.8rem 0.9rem; height: 100%; }
+  .l05-subject-slot .l05-slot-label { font-size: 0.68rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--re-muted); margin-bottom: 0.45rem; }
+  .l05-section-label { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: #475569; margin-bottom: 0.7rem; }
+  .l05-course-pref-card { border-radius: 0.75rem; border: 1px solid var(--re-line); background: #fff; }
+  .l05-course-pref-card .l05-pref-badge { font-size: 0.68rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--re-muted); margin-bottom: 0.7rem; }
+  .re-doc-grid .form-control[type="file"] { padding: 0.45rem 0.7rem; }
+  .re-nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-top: 1.35rem;
+    padding-top: 1.05rem;
+    border-top: 1px solid #eef2f7;
+  }
+  .re-nav .btn {
+    min-height: 2.45rem;
+    padding: 0.45rem 1rem;
+    border-radius: 0.5rem;
+    font-size: 0.88rem;
+    font-weight: 650;
+  }
+  .re-nav .btn-primary { background: var(--re-navy); border-color: var(--re-navy); }
+  .re-nav .btn-primary:hover { background: var(--re-navy-2); border-color: var(--re-navy-2); }
+  .re-nav .btn-success { background: #15803d; border-color: #15803d; }
+  .re-app #reviewDl { margin-top: 0.4rem; }
+  .re-app #reviewDl dt { color: var(--re-muted); font-weight: 650; }
+  .re-app #reviewDl dd { color: var(--re-ink); word-break: break-word; }
+  .re-app > .row { margin-left: 0; margin-right: 0; }
+  .re-app > .row > .col-12 { padding-left: 0; padding-right: 0; }
+  .re-kicker-short { display: none; }
+  .re-progress-mobile { display: none; }
+  .re-app .l05-exam-card .card-header { flex-wrap: wrap; }
+  @media (max-width: 991.98px) {
+    .step-pills { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .re-req-grid { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 767.98px) {
+    .re-app { overflow-x: clip; }
+    .re-hero { grid-template-columns: 1fr; gap: 0.7rem; padding: 1rem 0.95rem 0.95rem; }
+    .re-kicker { font-size: 0.66rem; letter-spacing: 0.05em; line-height: 1.35; }
+    .re-hero h1 { font-size: 1.22rem; }
+    .re-hero-sub { font-size: 0.86rem; }
+    .re-body { padding: 0.9rem 0.9rem 0.35rem; }
+    .re-progress-mobile {
+      display: block;
+      margin: 0 0 0.7rem;
+    }
+    .re-progress-mobile .lbl {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 0.35rem;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--re-navy);
+    }
+    .re-progress-mobile .bar {
+      height: 0.38rem;
+      border-radius: 999px;
+      background: #e2e8f0;
+      overflow: hidden;
+    }
+    .re-progress-mobile .bar > span {
+      display: block;
+      height: 100%;
+      width: 12.5%;
+      background: var(--re-navy);
+      border-radius: inherit;
+      transition: width 0.2s ease;
+    }
+    .re-kicker-full { display: none; }
+    .re-kicker-short { display: inline; }
+    .re-step-kicker { display: none; }
+    .step-pills {
+      display: flex;
+      flex-wrap: nowrap;
+      gap: 0.35rem;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scroll-snap-type: x proximity;
+      scrollbar-width: none;
+      padding: 0.4rem;
+      margin-bottom: 1rem;
+    }
+    .step-pills::-webkit-scrollbar { display: none; }
+    .step-pill {
+      flex: 0 0 4.35rem;
+      min-height: 3.15rem;
+      scroll-snap-align: center;
+      font-size: 0.6rem;
+      padding: 0.35rem 0.2rem;
+    }
+    .re-step-head h2 { font-size: 1.05rem; }
+    .re-lead, .re-help, .re-req-card p, .re-req-card li { font-size: 0.84rem; }
+    .re-req-card, .re-nic-panel { padding: 0.85rem 0.85rem; }
+    .re-app .form-control,
+    .re-app .form-select,
+    .re-app .form-control-lg {
+      min-height: 2.75rem;
+      font-size: 16px;
+    }
+    .re-app textarea.form-control { min-height: 6.5rem; }
+    .re-app .row.g-3 { --bs-gutter-x: 0.75rem; --bs-gutter-y: 0.75rem; }
+    .re-app #reviewDl dt,
+    .re-app #reviewDl dd { width: 100%; max-width: 100%; flex: 0 0 100%; }
+    .re-app #reviewDl dt { margin-top: 0.55rem; padding-bottom: 0.1rem; }
+    .re-app #reviewDl dd { margin-bottom: 0.15rem; }
+    .re-nav {
+      position: sticky;
+      bottom: 0;
+      z-index: 6;
+      margin: 1rem -0.9rem 0;
+      padding: 0.7rem 0.9rem calc(0.7rem + env(safe-area-inset-bottom, 0px));
+      background: rgba(255, 255, 255, 0.96);
+      border-top: 1px solid var(--re-line);
+      box-shadow: 0 -8px 20px rgba(11, 37, 69, 0.06);
+    }
+    .re-nav .btn {
+      min-height: 2.75rem;
+      flex: 1 1 0;
+    }
+    .re-nav > .d-flex { flex: 1 1 0; }
+    .re-nav > .d-flex .btn { width: 100%; }
+    .l05-exam-card .card-body { padding-left: 0.85rem; padding-right: 0.85rem; }
+    .re-doc-grid .form-control[type="file"] { font-size: 0.82rem; }
+  }
+  @media (max-width: 379.98px) {
+    .re-hero, .re-body { padding-left: 0.75rem; padding-right: 0.75rem; }
+    .re-nav { margin-left: -0.75rem; margin-right: -0.75rem; padding-left: 0.75rem; padding-right: 0.75rem; }
+    .step-pill { flex-basis: 4.05rem; }
+  }
 </style>
 
 <?php if (!empty($flash_success)): ?>
@@ -81,23 +402,26 @@ $dobMin = $today->modify('-90 years')->format('Y-m-d');
 </div>
 <?php endif; ?>
 
-<div class="row justify-content-center">
-  <div class="col-12 col-xl-10">
-    <div class="card wiz-card">
-      <div class="card-body p-4 p-md-5">
-        <div class="wiz-header mb-3">
-          <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
-            <div class="min-w-0">
-              <div class="small text-muted fw-semibold">Sri Lanka German Training Institute · Apply online 2026</div>
-              <h1 class="h3 mb-0 text-dark">Renewable Energy application — NVQ Level 04, 05, 06</h1>
-            </div>
-            <span class="badge text-bg-success bg-opacity-75" id="levelBadge">Level 04, 05, 06</span>
+<div class="re-app">
+  <div class="row justify-content-center">
+    <div class="col-12">
+      <div class="card wiz-card">
+        <div class="re-hero">
+          <div>
+            <p class="re-kicker"><span class="re-kicker-full">Sri Lanka German Training Institute · Apply online 2026</span><span class="re-kicker-short">SLGTI · Apply online 2026</span></p>
+            <h1>Renewable Energy application</h1>
+            <p class="re-hero-sub">NVQ Level 04, 05, and 06 Renewable Energy Courses. Complete each step, then submit your application.</p>
           </div>
+          <span class="re-level" id="levelBadge">Level 04, 05, 06</span>
         </div>
-
+        <div class="re-body">
         <div id="globalAlert" class="alert d-none" role="alert"></div>
         <div id="nicContextBarFixed" class="alert py-2 px-3 small mb-3 d-none" role="status"></div>
 
+        <div class="re-progress-mobile" aria-hidden="true">
+          <div class="lbl"><span id="reProgressLabel">Step 1 of 8 · NIC</span><span id="reProgressPct">13%</span></div>
+          <div class="bar"><span id="reProgressFill"></span></div>
+        </div>
         <div class="step-pills" id="stepPills" aria-label="Progress">
           <?php
           $labels = ['NIC', 'Personal', 'Contact', 'O/L', 'NVQ', 'Courses', 'Documents', 'Review'];
@@ -120,31 +444,43 @@ $dobMin = $today->modify('-90 years')->format('Y-m-d');
 
           <!-- Step 1 -->
           <div class="wiz-pane show" data-step="1">
-            <h2 class="h5 mb-3">Step 1</h2>
-            <p class="text-muted small">This application is for the <strong>NVQ Level 04, 05, 06 Renewable Energy</strong> course. Enter your National Identity Card number and click <strong>Next</strong>. If this NIC already applied, the saved details will fill in. You can apply for Renewable Energy more than once, including when the same NIC already has an application for another course. After a complete submission, you can open this form again to send another Renewable Energy application.</p>
-            <div class="alert alert-info border border-info border-opacity-25 small mb-3 text-start" role="note" aria-label="Documents and payment requirements">
-              <p class="mb-2 fw-semibold text-dark"><i class="fas fa-circle-info text-info me-1" aria-hidden="true"></i>Documents and payment</p>
-              <p class="mb-2 mb-md-3">The duly filled application form should be submitted together with the <strong>original bank slip / bank deposit slip</strong> of <strong>Rs.&nbsp;1,000/-</strong>, paid to <strong>Account No:&nbsp;048-1-001-8-0086726</strong> at any branch of People&rsquo;s Bank, in favour of <strong>SLGTI, Ariviyal Nagar, Kilinochchi, Sri Lanka</strong>.</p>
-              <p class="mb-1 fw-semibold text-dark">You may attach scanned copies or screenshots of the following. Empty document boxes are accepted:</p>
-              <ul class="mb-0 ps-3" id="docRequirementList">
-                <li>Bank slip / deposit slip</li>
-                <li>NIC</li>
-                <li>Birth certificate</li>
-                <li>G.C.E. O/L certificate <span class="text-muted">or</span> NVQ Level 03 certificate</li>
-              </ul>
+            <div class="re-step-head">
+              <p class="re-step-kicker">Step 1 of 8</p>
+              <h2>National Identity Card</h2>
+              <p class="re-lead">This application is for the <strong>NVQ Level 04, 05, and 06 Renewable Energy Courses</strong>.</p>
+              <p class="re-lead">Enter your NIC number and click <strong>Next</strong>. If you have applied before, your saved details will be automatically filled in. Review your details, complete the application form, and click <strong>Submit</strong>.</p>
             </div>
-            <div class="row g-3">
-              <div class="col-12 col-md-8">
-                <label for="student_nic" class="form-label">NIC <?php echo $req; ?></label>
-                <input type="text" class="form-control form-control-lg" id="student_nic" name="student_nic" maxlength="20" required autocomplete="off" placeholder="e.g. 123456789V or 12 digits" value="<?php echo $v('student_nic'); ?>" aria-describedby="student_nic_feedback">
-                <div id="student_nic_feedback" class="app-live-feedback small mt-2" role="status" aria-live="polite"></div>
+            <div class="re-req-grid" role="note" aria-label="Documents and payment requirements">
+              <div class="re-req-card pay">
+                <h3><i class="fas fa-university" aria-hidden="true"></i>Payment</h3>
+                <p>The duly filled application form should be submitted together with the <strong>original bank slip / bank deposit slip</strong> of <strong>Rs.&nbsp;1,000/-</strong>, paid to <strong>Account No:&nbsp;048-1-001-8-0086726</strong> at any branch of People&rsquo;s Bank, in favour of <strong>SLGTI, Ariviyal Nagar, Kilinochchi, Sri Lanka</strong>.</p>
               </div>
+              <div class="re-req-card">
+                <h3><i class="fas fa-folder-open" aria-hidden="true"></i>Documents</h3>
+                <p>You may attach scanned copies or screenshots. Empty document boxes are accepted.</p>
+                <ul id="docRequirementList">
+                  <li>Bank slip / deposit slip</li>
+                  <li>NIC</li>
+                  <li>Birth certificate</li>
+                  <li>G.C.E. O/L certificate or NVQ Level 03 certificate</li>
+                </ul>
+              </div>
+            </div>
+            <div class="re-nic-panel">
+              <label for="student_nic" class="form-label">NIC number <?php echo $req; ?></label>
+              <input type="text" class="form-control form-control-lg" id="student_nic" name="student_nic" maxlength="20" required autocomplete="off" placeholder="e.g. 123456789V or 12 digits" value="<?php echo $v('student_nic'); ?>" aria-describedby="student_nic_feedback">
+              <div class="form-text">Use the NIC exactly as printed on the card.</div>
+              <div id="student_nic_feedback" class="app-live-feedback small mt-2" role="status" aria-live="polite"></div>
             </div>
           </div>
 
           <!-- Step 2 Personal -->
           <div class="wiz-pane" data-step="2">
-            <h2 class="h5 mb-3">Step 2 — Personal</h2>
+            <div class="re-step-head">
+              <p class="re-step-kicker">Step 2 of 8</p>
+              <h2>Personal details</h2>
+              <p class="re-lead">Enter your name and personal information as they appear on official documents.</p>
+            </div>
             <div class="row g-3">
               <div class="col-md-4">
                 <label class="form-label" for="student_title">Title <?php echo $req; ?></label>
@@ -209,7 +545,11 @@ $dobMin = $today->modify('-90 years')->format('Y-m-d');
 
           <!-- Step 3 Contact -->
           <div class="wiz-pane" data-step="3">
-            <h2 class="h5 mb-3">Step 3 — Contact &amp; address</h2>
+            <div class="re-step-head">
+              <p class="re-step-kicker">Step 3 of 8</p>
+              <h2>Contact and address</h2>
+              <p class="re-lead">Provide a reachable email, phone number, and your current address.</p>
+            </div>
             <div class="row g-3">
               <div class="col-md-6">
                 <label class="form-label" for="student_email">Email <?php echo $req; ?></label>
@@ -253,8 +593,11 @@ $dobMin = $today->modify('-90 years')->format('Y-m-d');
 
           <!-- Step 4 School qualifications -->
           <div class="wiz-pane" data-step="4">
-            <h2 class="h5 mb-2">Step 4 — G.C.E. O/L</h2>
-            <p class="text-muted small mb-4" id="schoolStepHelp"><strong>Level 04:</strong> Complete <strong>either</strong> this O/L block <strong>or</strong> all NVQ fields in step 5 (you may do both). NVQ-only applicants may leave index, year, and all O/L results empty. If you enter index, year, or any result here, finish the whole section — including <strong>a letter grade (A–W) in each &ldquo;Result&rdquo; box</strong> for all six main subjects and for all three basket subjects you choose.</p>
+            <div class="re-step-head">
+              <p class="re-step-kicker">Step 4 of 8</p>
+              <h2>G.C.E. Ordinary Level</h2>
+            </div>
+            <p class="re-help" id="schoolStepHelp"><strong>Level 04:</strong> Complete <strong>either</strong> this O/L block <strong>or</strong> all NVQ fields in step 5 (you may do both). NVQ-only applicants may leave index, year, and all O/L results empty. If you enter index, year, or any result here, finish the whole section — including <strong>a letter grade (A–W) in each &ldquo;Result&rdquo; box</strong> for all six main subjects and for all three basket subjects you choose.</p>
 
             <div class="card l05-exam-card ol shadow-sm mb-0">
               <div class="card-header py-3 d-flex align-items-start gap-3">
@@ -295,8 +638,11 @@ $dobMin = $today->modify('-90 years')->format('Y-m-d');
 
           <!-- Step 5 NVQ -->
           <div class="wiz-pane" data-step="5">
-            <h2 class="h5 mb-3">Step 5 — NVQ</h2>
-            <p class="text-muted small" id="nvqStepHelp">Use this section if you apply with <strong>NVQ Level 3</strong> instead of full O/L in step 4. If step 4 is fully filled, NVQ may be left blank.</p>
+            <div class="re-step-head">
+              <p class="re-step-kicker">Step 5 of 8</p>
+              <h2>NVQ qualification</h2>
+            </div>
+            <p class="re-help" id="nvqStepHelp">Use this section if you apply with <strong>NVQ Level 3</strong> instead of full O/L in step 4. If step 4 is fully filled, NVQ may be left blank.</p>
             <div class="row g-3">
               <div class="col-md-3">
                 <label class="form-label" for="nvq_level">NVQ level</label>
@@ -322,8 +668,11 @@ $dobMin = $today->modify('-90 years')->format('Y-m-d');
 
           <!-- Step 6 Course (Renewable Energy only) -->
           <div class="wiz-pane" data-step="6">
-            <h2 class="h5 mb-2">Step 6 — Renewable Energy course</h2>
-            <p class="text-muted small mb-4">This application accepts the <strong>NVQ Level 04 Renewable Energy</strong> course only.</p>
+            <div class="re-step-head">
+              <p class="re-step-kicker">Step 6 of 8</p>
+              <h2>Renewable Energy course</h2>
+              <p class="re-lead">This application accepts the <strong>NVQ Level 04 Renewable Energy</strong> course only.</p>
+            </div>
             <div class="card l05-course-pref-card shadow-sm mb-3">
               <div class="card-body">
                 <div class="l05-pref-badge">Course <?php echo $req; ?></div>
@@ -344,10 +693,13 @@ $dobMin = $today->modify('-90 years')->format('Y-m-d');
 
           <!-- Step 7 Documents -->
           <div class="wiz-pane" data-step="7">
-            <h2 class="h5 mb-3">Step 7 — Documents</h2>
-            <p class="text-muted small" id="docHelpNew">Documents are optional. You may upload <strong>NIC copy</strong>, <strong>birth certificate</strong>, <strong>bank slip</strong>, <strong>O/L certificate</strong>, or <strong>NVQ certificate</strong> (PDF, JPG, or PNG, max 5 MB each), or leave any box empty. Images and raster PDFs are stored as compressed JPEG under 100 KB; if the server cannot convert a PDF, the original PDF is stored instead.</p>
-            <p class="text-muted small d-none" id="docHelpUpdate">You already have files on record. Leave a file blank to keep the current upload, choose a new file to replace it, or leave every box empty.</p>
-            <div class="row g-3">
+            <div class="re-step-head">
+              <p class="re-step-kicker">Step 7 of 8</p>
+              <h2>Documents</h2>
+            </div>
+            <p class="re-help" id="docHelpNew">Documents are optional. You may upload <strong>NIC copy</strong>, <strong>birth certificate</strong>, <strong>bank slip</strong>, <strong>O/L certificate</strong>, or <strong>NVQ certificate</strong> (PDF, JPG, or PNG, max 5 MB each), or leave any box empty. Images and raster PDFs are stored as compressed JPEG under 100 KB; if the server cannot convert a PDF, the original PDF is stored instead.</p>
+            <p class="re-help d-none" id="docHelpUpdate">You already have files on record. Leave a file blank to keep the current upload, choose a new file to replace it, or leave every box empty.</p>
+            <div class="row g-3 re-doc-grid">
               <?php
               $docs = [
                   'nic_document' => ['Copy of ID card (NIC)', false, 'nic_document_path'],
@@ -374,10 +726,11 @@ $dobMin = $today->modify('-90 years')->format('Y-m-d');
           <!-- Step 8 Review -->
           <div class="wiz-pane" data-step="8">
             <div class="d-flex flex-wrap align-items-start justify-content-between gap-3 mb-3">
-              <div>
-                <h2 class="h5 mb-1">Step 8 — Review</h2>
-                <p class="text-muted small mb-0" id="reviewIntroEdit">Use <strong>Previous</strong> to edit. Submit sends your application to the server.</p>
-                <p class="text-muted small mb-0 d-none" id="reviewIntroReadonly">Your application is already on file with all required documents. Download a PDF copy for your records. To change details, contact the institute.</p>
+              <div class="re-step-head mb-0">
+                <p class="re-step-kicker">Step 8 of 8</p>
+                <h2>Review and submit</h2>
+                <p class="re-lead mb-0" id="reviewIntroEdit">Use <strong>Previous</strong> to edit. Submit sends your application to the server.</p>
+                <p class="re-lead mb-0 d-none" id="reviewIntroReadonly">Your application is already on file with all required documents. Download a PDF copy for your records. To change details, contact the institute.</p>
               </div>
               <button type="button" class="btn btn-outline-primary btn-sm flex-shrink-0" id="btnDownloadApplicationPdfReview" title="Download a PDF summary of your application">
                 <i class="fas fa-file-pdf me-1"></i> Download application (PDF)
@@ -386,7 +739,7 @@ $dobMin = $today->modify('-90 years')->format('Y-m-d');
             <dl class="row small mb-0" id="reviewDl"></dl>
           </div>
 
-          <div class="d-flex flex-wrap justify-content-between gap-2 mt-4 pt-3 border-top" id="wizNavRow">
+          <div class="re-nav" id="wizNavRow">
             <button type="button" class="btn btn-outline-secondary" id="btnPrev" disabled>
               <i class="fas fa-arrow-left me-1"></i> Previous
             </button>
@@ -401,6 +754,7 @@ $dobMin = $today->modify('-90 years')->format('Y-m-d');
           </div>
         </form>
 
+        </div>
       </div>
     </div>
   </div>
@@ -916,11 +1270,22 @@ window.RENEWABLE_COURSES = <?php echo json_encode($renewable_courses, JSON_HEX_T
   }
 
   function updatePills() {
+    var labels = ['NIC', 'Personal', 'Contact', 'O/L', 'NVQ', 'Courses', 'Documents', 'Review'];
     document.querySelectorAll('.step-pill').forEach(function (pill) {
       var n = parseInt(pill.getAttribute('data-step'), 10);
       pill.classList.toggle('active', n === currentStep);
       pill.classList.toggle('done', n < currentStep);
+      if (n === currentStep && typeof pill.scrollIntoView === 'function') {
+        pill.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+      }
     });
+    var labelEl = document.getElementById('reProgressLabel');
+    var pctEl = document.getElementById('reProgressPct');
+    var fillEl = document.getElementById('reProgressFill');
+    var pct = Math.round((currentStep / totalSteps) * 100);
+    if (labelEl) labelEl.textContent = 'Step ' + currentStep + ' of ' + totalSteps + ' · ' + (labels[currentStep - 1] || '');
+    if (pctEl) pctEl.textContent = pct + '%';
+    if (fillEl) fillEl.style.width = pct + '%';
   }
 
   function showStep(n) {
